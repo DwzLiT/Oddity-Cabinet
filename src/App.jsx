@@ -6,6 +6,7 @@ import Explore from './pages/Explore.jsx'
 import Illusions from './pages/Illusions.jsx'
 import Oddities from './pages/Oddities.jsx'
 import MyMuseum from './pages/MyMuseum.jsx'
+import Exhibit from './pages/Exhibit.jsx'
 import Login from './pages/Login.jsx'
 import NotFound from './pages/NotFound.jsx'
 
@@ -49,6 +50,7 @@ export default function App() {
           <Route path="/" element={<Explore />} />
           <Route path="/iliuzijos" element={<Illusions />} />
           <Route path="/keistenybes" element={<Oddities />} />
+          <Route path="/eksponatas/:source/:id" element={<Exhibit />} />
           <Route path="/mano-muziejus" element={<RequireAuth><MyMuseum /></RequireAuth>} />
           <Route path="/prisijungti" element={<Login />} />
           <Route path="*" element={<NotFound />} />

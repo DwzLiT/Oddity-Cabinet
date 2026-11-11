@@ -30,3 +30,8 @@ dist-ssr
 
 # Vercel CLI
 .vercel
+
+# Local AI assistant notes and settings: never commit
+CLAUDE.md
+CLAUDE.local.md
+.claude/
