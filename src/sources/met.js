@@ -254,7 +254,7 @@ export async function getMetObject(id, { signal } = {}) {
       classification: obj.classification || '',
       creditLine: obj.creditLine || '',
       accessionNumber: obj.accessionNumber || '',
-      gallery: obj.GalleryNumber || '',
+      gallery: obj.GalleryNumber ? `Nr. ${obj.GalleryNumber} (eksponuojama)` : '',
       isHighlight: Boolean(obj.isHighlight),
       tags: obj.tags || [],
       // e.g. "https://www.wikidata.org/wiki/Q116313203" -> "Q116313203" (used to find a Wikipedia article)
