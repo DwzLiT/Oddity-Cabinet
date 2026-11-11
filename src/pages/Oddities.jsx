@@ -3,6 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   MET_DEPARTMENTS, MET_ERAS, MET_MEDIUMS, MET_PLACES, MET_THEMES, metErrorText, searchMet,
 } from '../sources/met.js'
+import {
+  CMA_DEPARTMENTS, CMA_ERAS, CMA_MEDIUMS, CMA_PLACES, CMA_THEMES, cmaErrorText, searchCma,
+} from '../sources/cma.js'
 import { useMetRetry } from '../lib/useMetRetry.js'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
 import Pagination from '../components/Pagination.jsx'
@@ -11,17 +14,48 @@ const PAGE = 18
 const DEBOUNCE_MS = 400
 const FILTER_KEYS = ['department', 'place', 'era', 'medium', 'highlight', 'onView']
 
-const SELECTS = [
-  { key: 'department', label: 'Skyrius', options: MET_DEPARTMENTS },
-  { key: 'place', label: 'Vieta', options: MET_PLACES },
-  { key: 'era', label: 'Laikotarpis', options: MET_ERAS },
-  { key: 'medium', label: 'Medžiaga', options: MET_MEDIUMS },
-]
+// Two museums. Place, era and material use the same values in both; departments differ.
+const SOURCES = {
+  met: {
+    label: 'Met (Niujorkas)',
+    name: 'Metropoliteno meno muziejaus (Niujorkas)',
+    themes: MET_THEMES,
+    search: searchMet,
+    errorText: metErrorText,
+    selects: [
+      { key: 'department', label: 'Skyrius', options: MET_DEPARTMENTS },
+      { key: 'place', label: 'Vieta', options: MET_PLACES },
+      { key: 'era', label: 'Laikotarpis', options: MET_ERAS },
+      { key: 'medium', label: 'Medžiaga', options: MET_MEDIUMS },
+    ],
+  },
+  cma: {
+    label: 'CMA (Klivlendas)',
+    name: 'Klivlando meno muziejaus (Cleveland Museum of Art)',
+    // Each museum has its own themes: CMA lacks some Met topics and is sorted by size.
+    themes: CMA_THEMES,
+    search: searchCma,
+    errorText: cmaErrorText,
+    selects: [
+      { key: 'department', label: 'Skyrius', options: CMA_DEPARTMENTS },
+      { key: 'place', label: 'Vieta', options: CMA_PLACES },
+      { key: 'era', label: 'Laikotarpis', options: CMA_ERAS },
+      { key: 'medium', label: 'Medžiaga', options: CMA_MEDIUMS },
+    ],
+  },
+}
+// Filters whose values mean something only in one museum.
+const SOURCE_ONLY_KEYS = ['department']
+// When the Met refuses or doesn't answer, we show CMA instead of an error (a safety net for the
+// presentation, in case the Met blocks the school network).
+const FALLBACK_KINDS = ['blocked', 'server']
 
 export default function Oddities() {
   // Search, filters and page live in the address bar, so Back, reload and shared links keep them.
   const [params, setParams] = useSearchParams()
-  const query = params.get('q') || MET_THEMES[0].q
+  const sourceKey = params.get('src') === 'cma' ? 'cma' : 'met'
+  const source = SOURCES[sourceKey]
+  const query = params.get('q') || source.themes[0].q
   const page = Math.max(1, Number.parseInt(params.get('p'), 10) || 1)
   const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, params.get(k) || '']))
   const activeCount = FILTER_KEYS.filter((k) => filters[k]).length
@@ -29,13 +63,17 @@ export default function Oddities() {
   const [draft, setDraft] = useState('')
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
+  // Set when the Met failed and we show CMA instead: { kind } of the Met error.
+  const [fallback, setFallback] = useState(null)
   const [status, setStatus] = useState('loading') // loading | error | ready
   const [reloadKey, setReloadKey] = useState(0)
   const listTop = useRef(null)
 
   const [errorKind, setErrorKind] = useState('') // blocked | offline | server
   const retry = useCallback(() => setReloadKey((k) => k + 1), [])
-  const { retryIn, retryNow } = useMetRetry(status === 'error', errorKind, retry)
+  const { retryIn, retryNow } = useMetRetry(status === 'error' && sourceKey === 'met', errorKind, retry)
+  // Which museum the shown cards really come from (CMA during a fallback).
+  const shownKey = fallback ? 'cma' : sourceKey
 
   const paramsKey = params.toString()
 
@@ -46,11 +84,31 @@ export default function Oddities() {
     const controller = new AbortController()
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStatus('loading')
+    const options = { limit: PAGE, offset: (page - 1) * PAGE, filters, signal: controller.signal }
+    async function load() {
+      try {
+        return { ...(await source.search(query, options)), fallback: null }
+      } catch (err) {
+        if (sourceKey !== 'met' || controller.signal.aborted || !FALLBACK_KINDS.includes(err.kind)) throw err
+        console.warn('Met failed, showing CMA instead:', err)
+        // The Met department means nothing at CMA, so that one filter is left out here.
+        const shared = { ...filters, department: '' }
+        try {
+          return { ...(await searchCma(query, { ...options, filters: shared })), fallback: { kind: err.kind } }
+        } catch (cmaErr) {
+          // Both museums failed: show the Met error, so its automatic retry (countdown) still works.
+          if (controller.signal.aborted) throw cmaErr
+          console.warn('CMA fallback failed too:', cmaErr)
+          throw err
+        }
+      }
+    }
     const timer = setTimeout(() => {
-      searchMet(query, { limit: PAGE, offset: (page - 1) * PAGE, filters, signal: controller.signal })
+      load()
         .then((res) => {
           setItems(res.items)
           setTotal(res.total)
+          setFallback(res.fallback)
           setStatus('ready')
         })
         .catch((err) => {
@@ -90,24 +148,47 @@ export default function Oddities() {
     update({ q: draft.trim() })
   }
 
+  // Switching museum keeps the shared filters, but drops the department. A typed search stays;
+  // a theme becomes the other museum's theme with the same name (e.g. "Kuriozų kabinetai"),
+  // or that museum's first theme if it has no such one (e.g. CMA has no "Automatai").
+  function switchSource(key) {
+    if (key === sourceKey) return
+    const theme = source.themes.find((t) => t.q === query)
+    const q = theme ? SOURCES[key].themes.find((t) => t.label === theme.label)?.q || '' : params.get('q') || ''
+    update({ src: key === 'met' ? '' : key, q, ...Object.fromEntries(SOURCE_ONLY_KEYS.map((k) => [k, ''])) })
+  }
+
   function clearFilters() {
     update(Object.fromEntries(FILTER_KEYS.map((k) => [k, ''])))
   }
 
   const pages = Math.max(1, Math.ceil(total / PAGE))
+  const fromSearch = paramsKey ? `?${paramsKey}` : ''
+  // Show the theme's Lithuanian name ("Įvairūs") instead of the English search word.
+  const themeLabel = source.themes.find((t) => t.q === query)?.label
 
   return (
     <section>
       <p className="eyebrow">Salė III</p>
       <h1>Keistenybės</h1>
       <p className="lead">
-        Tikri keisti daiktai iš Metropoliteno meno muziejaus (Niujorkas) archyvo.
+        Tikri keisti daiktai iš {SOURCES[shownKey].name} archyvo.
         Rodomi tik viešojo domeno (CC0) eksponatai su nuotrauka.
       </p>
 
       <div className="catalog-controls">
+        <div className="chips source-switch" role="group" aria-label="Muziejus">
+          <span className="source-switch-label">Muziejus:</span>
+          {Object.entries(SOURCES).map(([key, s]) => (
+            <button key={key} type="button" className={`chip${key === sourceKey ? ' active' : ''}`}
+              aria-pressed={key === sourceKey} onClick={() => switchSource(key)}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+
         <div className="chips" role="group" aria-label="Temos">
-          {MET_THEMES.map((t) => (
+          {source.themes.map((t) => (
             <button key={t.q} type="button" className={`chip${t.q === query ? ' active' : ''}`}
               aria-pressed={t.q === query} onClick={() => { setDraft(''); update({ q: t.q }) }}>
               {t.label}
@@ -117,13 +198,13 @@ export default function Oddities() {
 
         <form className="search" onSubmit={submitSearch} role="search">
           <input type="search" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)}
-            placeholder="Ieškoti angliškai, pvz. skull, unicorn, clock" aria-label="Paieška Met kolekcijoje" />
+            placeholder="Ieškoti angliškai, pvz. skull, unicorn, clock" aria-label="Paieška muziejaus kolekcijoje" />
           <button className="btn" type="submit">Ieškoti</button>
         </form>
 
         <fieldset className="filters">
           <legend>Filtrai{activeCount > 0 && ` (${activeCount})`}</legend>
-          {SELECTS.map((s) => (
+          {source.selects.map((s) => (
             <label key={s.key} className="filter">
               {s.label}
               <select value={filters[s.key]} onChange={(e) => update({ [s.key]: e.target.value })}>
@@ -148,16 +229,28 @@ export default function Oddities() {
         </fieldset>
 
         <p className="search-note" ref={listTop}>
-          Rodoma: <strong>{query}</strong>
+          Rodoma: <strong>{themeLabel || query}</strong>
           {status === 'ready' && total > 0 && <> · rasta {total.toLocaleString('lt-LT')} įrašų su nuotrauka</>}
         </p>
       </div>
 
+      {status === 'ready' && fallback && (
+        <div className="notice" role="status">
+          <p>
+            {fallback.kind === 'blocked'
+              ? 'Met muziejus laikinai riboja užklausas, todėl rodome eksponatus iš Klivlando meno muziejaus (CMA).'
+              : 'Met muziejus šiuo metu neatsako, todėl rodome eksponatus iš Klivlando meno muziejaus (CMA).'}
+            {filters.department && ' Filtras „Skyrius“ čia netaikomas.'}
+          </p>
+          <button type="button" className="btn btn-ghost" onClick={retryNow}>Bandyti Met dar kartą</button>
+        </div>
+      )}
+
       {status === 'loading' && <Loading text="Atrakinamos Met saugyklos…" />}
-      {status === 'error' && <ErrorState text={metErrorText(errorKind, retryIn)} onRetry={retryNow} />}
+      {status === 'error' && <ErrorState text={source.errorText(errorKind, retryIn)} onRetry={retryNow} />}
       {status === 'ready' && total === 0 && (
         <Empty title="Nieko neradome">
-          <p>Pagal „{query}“{activeCount > 0 && ' su šiais filtrais'} nėra eksponatų su nuotrauka.
+          <p>Pagal „{themeLabel || query}“{activeCount > 0 && ' su šiais filtrais'} nėra eksponatų su nuotrauka.
             Pabandykite kitą žodį angliškai{activeCount > 0 && ' arba išvalykite filtrus'}.</p>
           {activeCount > 0 && <button className="btn btn-ghost" onClick={clearFilters}>Išvalyti filtrus</button>}
         </Empty>
@@ -179,14 +272,14 @@ export default function Oddities() {
           {items.map((item) => (
             <li key={item.external_id} className="card">
               {/* Image and title open the exhibit page; the catalog address goes along for "Atgal". */}
-              <Link to={`/eksponatas/met/${item.external_id}`} state={{ fromSearch: paramsKey ? `?${paramsKey}` : '' }}
+              <Link to={`/eksponatas/${item.source}/${item.external_id}`} state={{ fromSearch }}
                 className="card-img" tabIndex={-1} aria-hidden="true">
-                <img src={item.image_url} alt="" loading="lazy" />
+                <img src={item.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" />
               </Link>
               <div className="card-body">
                 <span className="tag tag-oddity">Keistenybė</span>
                 <h3 className="card-title">
-                  <Link to={`/eksponatas/met/${item.external_id}`} state={{ fromSearch: paramsKey ? `?${paramsKey}` : '' }}>
+                  <Link to={`/eksponatas/${item.source}/${item.external_id}`} state={{ fromSearch }}>
                     {item.title}
                   </Link>
                 </h3>
@@ -201,7 +294,7 @@ export default function Oddities() {
         </ul>
       )}
 
-      {status !== 'error' && total > PAGE && (
+      {status !== 'error' && pages > 1 && (
         <Pagination page={Math.min(page, pages)} pages={pages} onChange={goToPage} disabled={status === 'loading'} />
       )}
     </section>

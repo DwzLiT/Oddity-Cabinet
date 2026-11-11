@@ -129,7 +129,7 @@ export default function MyMuseum() {
                   {hall.museum_items.map((item) => (
                     <li key={item.id} className="exhibit">
                       {item.image_url
-                        ? <img src={item.image_url} alt="" loading="lazy" />
+                        ? <img src={item.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" />
                         : <div className="exhibit-noimg" aria-hidden="true">?</div>}
                       <div>
                         <span className={`tag tag-${item.type}`}>{TYPE_LABEL[item.type]}</span>
