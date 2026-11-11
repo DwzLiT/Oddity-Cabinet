@@ -1,4 +1,5 @@
 import { Empty } from './Status.jsx'
+import SaveToHall from './SaveToHall.jsx'
 
 const CC0_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
 
@@ -41,6 +42,9 @@ export default function ExhibitInfo({ item, description, inViewer = false, pictu
           {item.tags.map((t) => <li key={t}>{t}</li>)}
         </ul>
       )}
+
+      {/* key: a new exhibit in the viewer starts with an empty form */}
+      <SaveToHall key={`${item.source}:${item.external_id}`} item={item} />
 
       <div className="credit-box">
         <p className="credit-title">Šaltinis ir licencija</p>

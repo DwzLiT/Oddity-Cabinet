@@ -5,6 +5,11 @@ import { useAuth } from '../lib/auth.jsx'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
 
 const TYPE_LABEL = { illusion: 'Iliuzija', oddity: 'Keistenybė' }
+// Sources that have their own exhibit page (/eksponatas/:source/:id).
+const EXHIBIT_SOURCES = new Set(['met', 'cma', 'wellcome', 'inat'])
+const SOURCE_NAME = {
+  met: 'The Met', cma: 'Cleveland Museum of Art', wellcome: 'Wellcome Collection', inat: 'iNaturalist',
+}
 
 export default function MyMuseum() {
   const { user } = useAuth()
@@ -23,7 +28,7 @@ export default function MyMuseum() {
     setStatus('loading')
     const { data, error } = await supabase
       .from('collections')
-      .select('id, name, description, created_at, museum_items (id, type, title, image_url, source_url, note, created_at)')
+      .select('id, name, description, created_at, museum_items (id, type, source, external_id, title, image_url, source_url, license, creator, note, created_at)')
       .order('created_at', { ascending: false })
       .order('created_at', { referencedTable: 'museum_items', ascending: false })
 
@@ -75,6 +80,16 @@ export default function MyMuseum() {
     setSuccess(`Salė „${hall.name}“ ištrinta.`)
   }
 
+  async function removeItem(hall, item) {
+    if (!window.confirm(`Pašalinti „${item.title}“ iš salės „${hall.name}“?`)) return
+    const { error } = await supabase.from('museum_items').delete().eq('id', item.id)
+    if (error) return setFormError('Nepavyko pašalinti eksponato. ' + error.message)
+    setHalls((list) => list.map((h) => (h.id === hall.id
+      ? { ...h, museum_items: h.museum_items.filter((i) => i.id !== item.id) }
+      : h)))
+    setSuccess(`„${item.title}“ pašalintas iš salės „${hall.name}“.`)
+  }
+
   return (
     <section>
       <p className="eyebrow">Tavo kabinetas</p>
@@ -123,7 +138,7 @@ export default function MyMuseum() {
               </header>
 
               {hall.museum_items.length === 0 ? (
-                <p className="hall-empty">Salė tuščia. Eksponatus galėsite išsaugoti iš katalogo.</p>
+                <p className="hall-empty">Salė tuščia. Atidarykite eksponatą <Link to="/keistenybes">kataloge</Link> ir spauskite „Išsaugoti“.</p>
               ) : (
                 <ul className="exhibits">
                   {hall.museum_items.map((item) => (
@@ -133,8 +148,16 @@ export default function MyMuseum() {
                         : <div className="exhibit-noimg" aria-hidden="true">?</div>}
                       <div>
                         <span className={`tag tag-${item.type}`}>{TYPE_LABEL[item.type]}</span>
-                        <p className="exhibit-title">{item.title}</p>
+                        <p className="exhibit-title">
+                          {EXHIBIT_SOURCES.has(item.source)
+                            ? <Link to={`/eksponatas/${item.source}/${encodeURIComponent(item.external_id)}`}>{item.title}</Link>
+                            : item.title}
+                        </p>
                         {item.note && <p className="exhibit-note">„{item.note}“</p>}
+                        <p className="exhibit-credit">
+                          {[SOURCE_NAME[item.source] || item.source, item.creator, item.license].filter(Boolean).join(' · ')}
+                        </p>
+                        <button className="link-danger" onClick={() => removeItem(hall, item)}>Pašalinti</button>
                       </div>
                     </li>
                   ))}
