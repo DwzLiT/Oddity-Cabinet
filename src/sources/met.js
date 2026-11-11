@@ -1,0 +1,289 @@
+// The Metropolitan Museum of Art Collection API: free, no key, CORS enabled.
+// Docs: https://metmuseum.github.io/
+// Note: /v1/search was retired on 2026-10-01; search now lives at /v1.1/search (offset + limit).
+
+const BASE = 'https://collectionapi.metmuseum.org/public/collection'
+const TIMEOUT_MS = 10000
+
+// Ready-made themes for the oddities hall (English, because the Met indexes English text).
+export const MET_THEMES = [
+  { q: 'automaton', label: 'Automatai' },
+  { q: 'memento mori', label: 'Memento mori' },
+  { q: 'amulet', label: 'Amuletai' },
+  { q: 'mermaid', label: 'Undinės' },
+  { q: 'curiosity cabinet', label: 'Kuriozų kabinetai' },
+  { q: 'mechanical toy', label: 'Mechaniniai žaislai' },
+  { q: 'reliquary', label: 'Relikvijoriai' },
+  { q: 'mask', label: 'Kaukės' },
+]
+
+// Filter options. Values go straight to the Met API, labels are shown in the UI.
+// IDs come from GET /v1/departments (only the ones that make sense for oddities).
+export const MET_DEPARTMENTS = [
+  { value: '10', label: 'Egipto menas' },
+  { value: '13', label: 'Graikų ir romėnų menas' },
+  { value: '3', label: 'Senovės Vakarų Azija' },
+  { value: '5', label: 'Afrika, Okeanija, Amerikos' },
+  { value: '6', label: 'Azijos menas' },
+  { value: '14', label: 'Islamo menas' },
+  { value: '17', label: 'Viduramžiai' },
+  { value: '7', label: 'The Cloisters' },
+  { value: '12', label: 'Europos skulptūra ir dekoratyvinis menas' },
+  { value: '4', label: 'Ginklai ir šarvai' },
+  { value: '18', label: 'Muzikos instrumentai' },
+  { value: '1', label: 'Amerikos dekoratyvinis menas' },
+  { value: '9', label: 'Piešiniai ir graviūros' },
+  { value: '19', label: 'Fotografija' },
+]
+
+export const MET_PLACES = [
+  { value: 'Egypt', label: 'Egiptas' },
+  { value: 'China', label: 'Kinija' },
+  { value: 'Japan', label: 'Japonija' },
+  { value: 'India', label: 'Indija' },
+  { value: 'Iran', label: 'Iranas' },
+  { value: 'Greece', label: 'Graikija' },
+  { value: 'Italy', label: 'Italija' },
+  { value: 'France', label: 'Prancūzija' },
+  { value: 'Germany', label: 'Vokietija' },
+  { value: 'England', label: 'Anglija' },
+  { value: 'Mexico', label: 'Meksika' },
+  { value: 'Peru', label: 'Peru' },
+  { value: 'Nigeria', label: 'Nigerija' },
+  { value: 'Papua New Guinea', label: 'Papua Naujoji Gvinėja' },
+]
+
+// Negative years are BC; the Met API accepts them.
+export const MET_ERAS = [
+  { value: 'ancient', label: 'Senovė (iki 500 m.)', dateBegin: -5000, dateEnd: 500 },
+  { value: 'medieval', label: 'Viduramžiai (500–1500)', dateBegin: 500, dateEnd: 1500 },
+  { value: 'early-modern', label: '1500–1700', dateBegin: 1500, dateEnd: 1700 },
+  { value: 'enlightenment', label: '1700–1850', dateBegin: 1700, dateEnd: 1850 },
+  { value: 'modern', label: 'Po 1850', dateBegin: 1850, dateEnd: 2030 },
+]
+
+export const MET_MEDIUMS = [
+  { value: 'Gold', label: 'Auksas' },
+  { value: 'Silver', label: 'Sidabras' },
+  { value: 'Bronze', label: 'Bronza' },
+  { value: 'Ivory', label: 'Dramblio kaulas' },
+  { value: 'Wood', label: 'Medis' },
+  { value: 'Glass', label: 'Stiklas' },
+  { value: 'Ceramics', label: 'Keramika' },
+  { value: 'Textiles', label: 'Tekstilė' },
+  { value: 'Bone', label: 'Kaulas' },
+]
+
+// Be gentle with the Met: its bot protection (Imperva) briefly blocks a browser that sends
+// hundreds of requests quickly. So we:
+//  1. cache answers in memory and in sessionStorage (survives reload, cleared when the tab closes),
+//  2. send at most MAX_PARALLEL requests at once and retry a failed one once,
+//  3. stop sending anything for BLOCK_PAUSE_MS once the Met starts refusing us ("circuit breaker").
+const MAX_PARALLEL = 6
+const RETRY_DELAY_MS = 1500
+const BLOCK_PAUSE_MS = 60000
+const STORE_PREFIX = 'met:v1:'
+const MISSING = { missing: true } // remembered 404, so removed objects aren't asked for again
+const memory = new Map()
+
+// Error kinds the page can explain to the visitor.
+export class MetError extends Error {
+  constructor(kind, message, status) {
+    super(message)
+    this.kind = kind // 'blocked' | 'offline' | 'server' | 'missing'
+    this.status = status
+  }
+}
+
+let blockedUntil = 0
+export const metBlockedUntil = () => blockedUntil
+export function resetMetBlock() { blockedUntil = 0 }
+
+// sessionStorage can be full, disabled or throw in private mode: then we just skip it.
+function readStore(url) {
+  try {
+    const raw = sessionStorage.getItem(STORE_PREFIX + url)
+    return raw ? JSON.parse(raw) : undefined
+  } catch {
+    return undefined
+  }
+}
+function writeStore(url, data) {
+  try {
+    sessionStorage.setItem(STORE_PREFIX + url, JSON.stringify(data))
+  } catch {
+    // Probably full: drop our old entries (not other apps' data) and try once more.
+    try {
+      Object.keys(sessionStorage).filter((k) => k.startsWith(STORE_PREFIX)).forEach((k) => sessionStorage.removeItem(k))
+      sessionStorage.setItem(STORE_PREFIX + url, JSON.stringify(data))
+    } catch { /* give up quietly; memory cache still works */ }
+  }
+}
+
+// Keep only the fields we show, so many more objects fit into sessionStorage (~5 MB).
+const OBJECT_FIELDS = ['objectID', 'isPublicDomain', 'primaryImageSmall', 'primaryImage', 'title', 'objectName',
+  'artistDisplayName', 'culture', 'objectURL', 'objectDate', 'medium', 'department']
+const slim = (obj) => Object.fromEntries(OBJECT_FIELDS.map((k) => [k, obj[k]]))
+
+const sleep = (ms, signal) => new Promise((resolve, reject) => {
+  const id = setTimeout(resolve, ms)
+  signal?.addEventListener('abort', () => { clearTimeout(id); reject(signal.reason) }, { once: true })
+})
+
+// A blocked request has no CORS headers, so the browser only says "Failed to fetch" (TypeError).
+// With the internet up, that almost always means the Met's protection said no.
+function classify(err) {
+  if (err instanceof MetError) return err
+  if (err.status === 404) return new MetError('missing', 'Met API 404', 404)
+  if (err.status === 403 || err.status === 429) return new MetError('blocked', `Met API ${err.status}`, err.status)
+  if (err.status) return new MetError('server', `Met API ${err.status}`, err.status)
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return new MetError('offline', 'Offline')
+  if (err.name === 'TimeoutError') return new MetError('server', 'Met API timeout')
+  return new MetError('blocked', err.message)
+}
+
+async function fetchOnce(url, signal) {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS)
+  let res
+  try {
+    res = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
+  } catch (err) {
+    if (signal?.aborted) throw err
+    throw classify(err)
+  }
+  if (!res.ok) throw classify({ status: res.status })
+  return res.json()
+}
+
+// Fetch JSON with cache, timeout, one retry and the circuit breaker.
+// Stops at once when the caller aborts (e.g. the visitor picked another filter).
+async function getJson(url, signal, { isObject = false } = {}) {
+  let data = memory.get(url) ?? readStore(url)
+  if (data === undefined) {
+    if (Date.now() < blockedUntil) throw new MetError('blocked', 'Paused after Met refused requests')
+    try {
+      try {
+        data = await fetchOnce(url, signal)
+      } catch (err) {
+        if (signal?.aborted || err.kind === 'missing' || err.kind === 'offline') throw err
+        await sleep(RETRY_DELAY_MS, signal)
+        data = await fetchOnce(url, signal)
+      }
+    } catch (err) {
+      if (err.kind === 'missing') data = MISSING
+      else {
+        if (err.kind === 'blocked') blockedUntil = Date.now() + BLOCK_PAUSE_MS
+        throw err
+      }
+    }
+    if (isObject && data !== MISSING) data = slim(data)
+    writeStore(url, data)
+  }
+  memory.set(url, data)
+  if (data.missing) throw new MetError('missing', 'Met API 404', 404)
+  return data
+}
+
+// Run fn over items with at most `limit` running at the same time; keeps the order.
+async function mapLimited(items, limit, fn) {
+  const results = new Array(items.length)
+  let next = 0
+  async function worker() {
+    while (next < items.length) {
+      const i = next++
+      try {
+        results[i] = { status: 'fulfilled', value: await fn(items[i]) }
+      } catch (reason) {
+        results[i] = { status: 'rejected', reason }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
+}
+
+// Turn a Met object into our common exhibit shape (same fields as museum_items).
+export function toExhibit(obj) {
+  const creator = [obj.artistDisplayName, obj.culture].filter(Boolean).join(', ')
+  return {
+    type: 'oddity',
+    source: 'met',
+    external_id: String(obj.objectID),
+    title: (obj.title || obj.objectName || 'Be pavadinimo').slice(0, 300),
+    image_url: obj.primaryImageSmall || obj.primaryImage || null,
+    source_url: obj.objectURL || `https://www.metmuseum.org/art/collection/search/${obj.objectID}`,
+    license: 'Public Domain (CC0)',
+    creator: creator || null,
+    // Extra fields for display only (not saved to the database):
+    date: obj.objectDate || '',
+    medium: obj.medium || '',
+    department: obj.department || '',
+    sourceName: 'The Metropolitan Museum of Art',
+  }
+}
+
+// The Met often has several objects from one set (e.g. two "Mermaid, first half 16th century")
+// that look the same on screen. Keep the first one when the text OR the image file repeats.
+const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim()
+function dedupe(items) {
+  const seen = new Set()
+  return items.filter((item) => {
+    const textKey = 'text:' + [item.title, item.date, item.creator].map(norm).join('|')
+    const imageKey = 'img:' + norm(item.image_url?.split('/').pop())
+    if (seen.has(textKey) || seen.has(imageKey)) return false
+    seen.add(textKey)
+    seen.add(imageKey)
+    return true
+  })
+}
+
+// Only known option values reach the API, so a hand-edited page address can't inject odd parameters.
+const pick = (list, value) => list.find((o) => o.value === value)
+
+// Search the Met and return only public-domain objects that have an image.
+// Some IDs from search return 404 on /objects; those are skipped instead of failing the page.
+// filters: { department, place, era, medium, highlight, onView } (all optional)
+export async function searchMet(query, { limit = 18, offset = 0, filters = {}, signal } = {}) {
+  const params = new URLSearchParams({ q: query, hasImages: 'true', limit: String(limit), offset: String(offset) })
+
+  const dept = pick(MET_DEPARTMENTS, filters.department)
+  const place = pick(MET_PLACES, filters.place)
+  const era = pick(MET_ERAS, filters.era)
+  const medium = pick(MET_MEDIUMS, filters.medium)
+  if (dept) params.set('departmentId', dept.value)
+  if (place) params.set('geoLocation', place.value)
+  if (era) {
+    params.set('dateBegin', String(era.dateBegin))
+    params.set('dateEnd', String(era.dateEnd))
+  }
+  if (medium) params.set('medium', medium.value)
+  if (filters.highlight) params.set('isHighlight', 'true')
+  if (filters.onView) params.set('isOnView', 'true')
+
+  const found = await getJson(`${BASE}/v1.1/search?${params}`, signal)
+  const ids = found.objectIDs || []
+
+  const results = await mapLimited(ids, MAX_PARALLEL,
+    (id) => getJson(`${BASE}/v1/objects/${id}`, signal, { isObject: true }))
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+
+  // Removed objects (404) are simply skipped. But if the Met started blocking us or the internet
+  // dropped, show that instead of a half-empty page; the cached part makes the next try cheap.
+  const failures = results.filter((r) => r.status === 'rejected').map((r) => r.reason)
+  const serious = failures.find((e) => e.kind === 'blocked' || e.kind === 'offline')
+  if (serious) throw serious
+
+  const objects = results.filter((r) => r.status === 'fulfilled').map((r) => r.value)
+  // If every single object request failed, that is a real error, not an empty result.
+  if (ids.length > 0 && objects.length === 0 && failures.some((e) => e.kind !== 'missing')) {
+    throw failures.find((e) => e.kind !== 'missing')
+  }
+
+  const items = dedupe(
+    objects
+      .filter((o) => o.isPublicDomain && (o.primaryImageSmall || o.primaryImage))
+      .map(toExhibit),
+  )
+
+  return { total: found.total || 0, items, hasMore: offset + ids.length < (found.total || 0) }
+}

@@ -65,7 +65,7 @@ button.nav-login { background: none; font: inherit; cursor: pointer; }
   cursor: pointer; text-decoration: none;
 }
 .btn:hover { filter: brightness(1.08); }
-.btn:disabled { opacity: 0.55; cursor: wait; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .btn-ghost { background: transparent; color: var(--brass); }
 .row { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-top: 1.5rem; }
 
@@ -146,6 +146,70 @@ button.nav-login { background: none; font: inherit; cursor: pointer; }
   font: inherit; font-size: 0.85rem; color: var(--ink-muted); text-decoration: underline;
 }
 .link-danger:hover { color: var(--danger); }
+
+/* Catalog (oddities, later illusions) */
+.catalog-controls { margin: 2rem 0 1.5rem; display: grid; gap: 1rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip {
+  background: transparent; border: 1px solid var(--line); color: var(--ink-muted);
+  font: inherit; font-size: 0.88rem; padding: 0.35rem 0.9rem; border-radius: 999px; cursor: pointer;
+}
+.chip:hover { border-color: var(--brass-dim); color: var(--ink); }
+.chip.active { border-color: var(--brass); color: var(--brass); background: #2a2116; }
+.search { display: flex; gap: 0.6rem; flex-wrap: wrap; max-width: 560px; }
+.search input {
+  flex: 1; min-width: 0; background: var(--bg-raised); border: 1px solid var(--line); color: var(--ink);
+  font: inherit; padding: 0.65rem 0.9rem; border-radius: 999px;
+}
+.search input::placeholder { color: var(--ink-muted); opacity: 0.5; }
+.search input:focus { outline: 2px solid var(--brass-dim); border-color: var(--brass); }
+.filters {
+  margin: 0; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 14px;
+  display: flex; flex-wrap: wrap; gap: 0.9rem 1.1rem; align-items: end;
+}
+.filters legend { padding: 0 0.4rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--brass); }
+.filter { display: grid; gap: 0.3rem; font-size: 0.82rem; color: var(--ink-muted); flex: 1 1 170px; min-width: 0; }
+.filter select {
+  width: 100%; background: var(--bg-raised); border: 1px solid var(--line); color: var(--ink);
+  font: inherit; font-size: 0.9rem; padding: 0.5rem 0.6rem; border-radius: 8px;
+}
+.filter select:focus { outline: 2px solid var(--brass-dim); border-color: var(--brass); }
+.check { display: flex; align-items: center; gap: 0.45rem; font-size: 0.88rem; color: var(--ink-muted); cursor: pointer; padding-bottom: 0.45rem; }
+.check input { accent-color: var(--brass); width: 1rem; height: 1rem; }
+.filters .link-danger { margin: 0 0 0.5rem; }
+
+.pagination {
+  margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem;
+}
+.page-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.page-btn {
+  background: transparent; border: 1px solid var(--line); color: var(--ink-muted);
+  font: inherit; font-size: 0.9rem; padding: 0.4rem 0.8rem; border-radius: 999px; cursor: pointer;
+}
+.page-num { min-width: 2.4rem; padding: 0.4rem 0.5rem; }
+.page-btn:hover:not(:disabled) { border-color: var(--brass-dim); color: var(--ink); }
+.page-btn.active { background: var(--brass); border-color: var(--brass); color: var(--bg); font-weight: 600; }
+.page-btn:disabled:not(.active) { opacity: 0.4; cursor: default; }
+.page-gap { color: var(--ink-muted); padding: 0 0.2rem; }
+.page-count { width: 100%; margin: 0.3rem 0 0; text-align: center; font-size: 0.82rem; color: var(--ink-muted); }
+
+.search-note { margin: 0; font-size: 0.85rem; color: var(--ink-muted); }
+.search-note strong { color: var(--ink); font-weight: 500; }
+
+.catalog {
+  list-style: none; padding: 0; margin: 0; display: grid; gap: 1.2rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+.card {
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--bg-raised);
+}
+.card-img { aspect-ratio: 4 / 3; background: #0d0b08; border-bottom: 1px solid var(--line); }
+.card-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.card-body { padding: 0.9rem 1rem 1rem; display: grid; gap: 0.25rem; }
+.card-title { margin: 0; font-family: var(--font-display); font-size: 1.3rem; line-height: 1.2; }
+.card-meta { margin: 0; font-size: 0.85rem; color: var(--ink-muted); }
+.card-credit { margin: 0.3rem 0 0; font-size: 0.78rem; color: var(--ink-muted); }
 
 .banner {
   margin: 0; padding: 0.7rem clamp(1rem, 4vw, 3rem);
