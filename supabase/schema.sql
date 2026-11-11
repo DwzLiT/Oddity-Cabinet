@@ -32,7 +32,7 @@ create table public.museum_items (
   license       text,
   creator       text,
   note          text check (char_length(note) <= 500),
-  similar       text check (char_length(similar) <= 2000),
+  similar_items text check (char_length(similar_items) <= 2000),
   created_at    timestamptz not null default now(),
   unique (collection_id, source, external_id)
 );

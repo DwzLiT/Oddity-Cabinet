@@ -1,5 +1,7 @@
 import { NavLink, Route, Routes } from 'react-router-dom'
-import { isSupabaseConfigured } from './lib/supabase.js'
+import { isSupabaseConfigured, supabase } from './lib/supabase.js'
+import { useAuth } from './lib/auth.jsx'
+import RequireAuth from './components/RequireAuth.jsx'
 import Explore from './pages/Explore.jsx'
 import Illusions from './pages/Illusions.jsx'
 import Oddities from './pages/Oddities.jsx'
@@ -15,6 +17,8 @@ const links = [
 ]
 
 export default function App() {
+  const { user } = useAuth()
+
   return (
     <div className="shell">
       <header className="topbar">
@@ -24,7 +28,14 @@ export default function App() {
             <NavLink key={l.to} to={l.to} end={l.end}>{l.label}</NavLink>
           ))}
         </nav>
-        <NavLink to="/prisijungti" className="nav-login">Prisijungti</NavLink>
+        {user ? (
+          <div className="account">
+            <span className="account-email" title={user.email}>{user.email}</span>
+            <button className="nav-login" onClick={() => supabase.auth.signOut()}>Atsijungti</button>
+          </div>
+        ) : (
+          <NavLink to="/prisijungti" className="nav-login">Prisijungti</NavLink>
+        )}
       </header>
 
       {!isSupabaseConfigured && (
@@ -38,7 +49,7 @@ export default function App() {
           <Route path="/" element={<Explore />} />
           <Route path="/iliuzijos" element={<Illusions />} />
           <Route path="/keistenybes" element={<Oddities />} />
-          <Route path="/mano-muziejus" element={<MyMuseum />} />
+          <Route path="/mano-muziejus" element={<RequireAuth><MyMuseum /></RequireAuth>} />
           <Route path="/prisijungti" element={<Login />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
