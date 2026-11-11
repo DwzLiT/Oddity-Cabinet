@@ -155,7 +155,11 @@ export async function getInatObject(id, { signal } = {}) {
     ...base,
     isPublicDomain: shown.length > 0,
     hasImage: shown.length > 0,
-    pictures: shown.map((p) => ({ small: photoUrl(p, 'large'), large: photoUrl(p, 'original') || photoUrl(p, 'large') })),
+    // original at iNaturalist is at most 2048 px, so the viewer can show it.
+    pictures: shown.map((p) => {
+      const large = photoUrl(p, 'original') || photoUrl(p, 'large')
+      return { small: photoUrl(p, 'large'), large, view: large }
+    }),
     alt: taxonTitle(taxon),
     artist: observerName(obs),
     objectName: [GROUPS[taxon.iconic_taxon_name], RANKS[taxon.rank]].filter(Boolean).join(', '),

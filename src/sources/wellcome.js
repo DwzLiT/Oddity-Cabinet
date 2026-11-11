@@ -228,7 +228,7 @@ export async function getWellcomeObject(workId, { signal } = {}) {
     // Only pictures with an allowed license are ever shown (our content rule).
     isPublicDomain: Boolean(loc),
     hasImage: Boolean(id),
-    pictures: id ? [{ small: iiifUrl(id, '!1000,1000'), large: iiifUrl(id, '!2400,2400') }] : [],
+    pictures: id ? [{ small: iiifUrl(id, '!1000,1000'), large: iiifUrl(id, '!2400,2400'), view: iiifUrl(id, '!1600,1600') }] : [],
     alt: '',
     artist: contributorNames(record).join('; '),
     objectName: (record.genres || []).map((g) => g.label).filter(Boolean).slice(0, 2).join(', '),

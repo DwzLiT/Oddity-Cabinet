@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { findMuseum, loadMuseum, museumsErrorText } from '../sources/museums.js'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
+import Lightbox from '../components/Lightbox.jsx'
 
 // One museum: Wikipedia introduction + visitors' Commons photos, each with author and license.
 export default function MuseumPage() {
@@ -14,12 +15,15 @@ export default function MuseumPage() {
   const [errorKind, setErrorKind] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const retry = useCallback(() => setReloadKey((k) => k + 1), [])
+  const [viewing, setViewing] = useState(null) // index of the photo open in the viewer
+  const closeViewer = useCallback(() => setViewing(null), [])
 
   useEffect(() => {
     if (!known) return
     const controller = new AbortController()
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStatus('loading')
+    setViewing(null)
     loadMuseum(id, { signal: controller.signal })
       .then((data) => {
         setMuseum(data)
@@ -76,14 +80,15 @@ export default function MuseumPage() {
           ) : (
             <>
               <p className="search-note">
-                {museum.photos.length} nuotraukos iš Wikimedia Commons. Paspaudus atsidaro nuotraukos puslapis su visa informacija.
+                {museum.photos.length} nuotraukos iš Wikimedia Commons. Paspauskite nuotrauką, kad ją padidintumėte ir pamatytumėte visą informaciją.
               </p>
               <ul className="catalog">
-                {museum.photos.map((p) => (
+                {museum.photos.map((p, i) => (
                   <li key={p.id} className="card">
-                    <a href={p.link} target="_blank" rel="noopener noreferrer" className="card-img" title="Atidaryti Wikimedia Commons">
-                      <img src={p.thumb} alt={p.title} loading="lazy" referrerPolicy="no-referrer" />
-                    </a>
+                    <button type="button" className="card-img card-img-button" onClick={() => setViewing(i)}
+                      aria-label={`Padidinti: ${p.title}`}>
+                      <img src={p.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                    </button>
                     <div className="card-body">
                       <p className="card-meta" lang="en">{p.title}</p>
                       <p className="card-credit">
@@ -96,6 +101,7 @@ export default function MuseumPage() {
                   </li>
                 ))}
               </ul>
+              <Lightbox items={museum.photos} index={viewing} onClose={closeViewer} onIndex={setViewing} />
             </>
           )}
         </>

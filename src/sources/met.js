@@ -223,6 +223,8 @@ export function toExhibit(obj) {
     medium: obj.medium || '',
     department: obj.department || '',
     isHighlight: Boolean(obj.isHighlight),
+    // The Met has no description text; one can be found only via its Wikidata link (Wikipedia).
+    hasWikidata: /\/Q\d+$/.test(obj.objectWikidata_URL || ''),
     sourceName: 'The Metropolitan Museum of Art',
   }
 }
@@ -374,11 +376,15 @@ export async function searchMet(query, { limit = 18, offset = 0, filters = {}, s
     throw failures.find((e) => e.kind !== 'missing')
   }
 
+  // Inside the page, objects that can get a Wikipedia description come first (the Met API itself
+  // has no descriptions, and we only know about the Wikidata link after loading the objects).
   const items = dedupe(
     objects
       .filter((o) => o.isPublicDomain && (o.primaryImageSmall || o.primaryImage))
       .map(toExhibit),
-  )
+  ).map((item, i) => ({ item, i }))
+    .sort((a, b) => Number(b.item.hasWikidata) - Number(a.item.hasWikidata) || a.i - b.i)
+    .map(({ item }) => item)
 
   return { total, pageTotal, items, hasMore: offset + limit < pageTotal }
 }

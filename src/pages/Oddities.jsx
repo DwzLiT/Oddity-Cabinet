@@ -11,6 +11,7 @@ import { INAT_THEMES, inatErrorText, searchInat } from '../sources/inaturalist.j
 import { useMetRetry } from '../lib/useMetRetry.js'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
 import Pagination from '../components/Pagination.jsx'
+import CatalogViewer from '../components/CatalogViewer.jsx'
 
 const PAGE = 18
 const DEBOUNCE_MS = 400
@@ -21,22 +22,6 @@ const FILTER_KEYS = ['department', 'place', 'era', 'medium', 'highlight', 'onVie
 const MUSEUM_CHECKS = ['highlight', 'onView']
 const PUBLIC_DOMAIN = 'Rodomi tik viešojo domeno (CC0) eksponatai su nuotrauka.'
 const SOURCES = {
-  met: {
-    label: 'Met (Niujorkas)',
-    name: 'Metropoliteno meno muziejaus (Niujorkas)',
-    lead: PUBLIC_DOMAIN,
-    loading: 'Atrakinamos Met saugyklos…',
-    checks: MUSEUM_CHECKS,
-    themes: MET_THEMES,
-    search: searchMet,
-    errorText: metErrorText,
-    selects: [
-      { key: 'department', label: 'Skyrius', options: MET_DEPARTMENTS },
-      { key: 'place', label: 'Vieta', options: MET_PLACES },
-      { key: 'era', label: 'Laikotarpis', options: MET_ERAS },
-      { key: 'medium', label: 'Medžiaga', options: MET_MEDIUMS },
-    ],
-  },
   cma: {
     label: 'CMA (Klivlendas)',
     name: 'Klivlando meno muziejaus (Cleveland Museum of Art)',
@@ -76,8 +61,26 @@ const SOURCES = {
     errorText: inatErrorText,
     selects: [],
   },
+  met: {
+    label: 'Met (Niujorkas)',
+    name: 'Metropoliteno meno muziejaus (Niujorkas)',
+    lead: PUBLIC_DOMAIN,
+    loading: 'Atrakinamos Met saugyklos…',
+    checks: MUSEUM_CHECKS,
+    themes: MET_THEMES,
+    search: searchMet,
+    errorText: metErrorText,
+    selects: [
+      { key: 'department', label: 'Skyrius', options: MET_DEPARTMENTS },
+      { key: 'place', label: 'Vieta', options: MET_PLACES },
+      { key: 'era', label: 'Laikotarpis', options: MET_ERAS },
+      { key: 'medium', label: 'Medžiaga', options: MET_MEDIUMS },
+    ],
+  },
 }
 const SOURCE_KEYS = Object.keys(SOURCES)
+// Opened without ?src=: CMA (many curator texts, and no bot blocking like the Met's). The Met is last.
+const DEFAULT_SOURCE = 'cma'
 // Filters whose values mean something only in one museum.
 const SOURCE_ONLY_KEYS = ['department']
 const CHECK_LABELS = { highlight: 'Tik muziejaus šedevrai', onView: 'Dabar eksponuojami salėse' }
@@ -88,8 +91,8 @@ const FALLBACK_KINDS = ['blocked', 'server']
 export default function Oddities() {
   // Search, filters and page live in the address bar, so Back, reload and shared links keep them.
   const [params, setParams] = useSearchParams()
-  // Only known sources: anything else in the address falls back to the Met.
-  const sourceKey = SOURCE_KEYS.includes(params.get('src')) ? params.get('src') : 'met'
+  // Only known sources: anything else in the address falls back to the default one.
+  const sourceKey = SOURCE_KEYS.includes(params.get('src')) ? params.get('src') : DEFAULT_SOURCE
   const source = SOURCES[sourceKey]
   const query = params.get('q') || source.themes[0].q
   const page = Math.max(1, Number.parseInt(params.get('p'), 10) || 1)
@@ -109,6 +112,9 @@ export default function Oddities() {
   const [status, setStatus] = useState('loading') // loading | error | ready
   const [reloadKey, setReloadKey] = useState(0)
   const listTop = useRef(null)
+  // Exhibit open in the viewer (index on this page), or null.
+  const [viewing, setViewing] = useState(null)
+  const closeViewer = useCallback(() => setViewing(null), [])
 
   const [errorKind, setErrorKind] = useState('') // blocked | offline | server
   const retry = useCallback(() => setReloadKey((k) => k + 1), [])
@@ -125,6 +131,7 @@ export default function Oddities() {
     const controller = new AbortController()
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStatus('loading')
+    setViewing(null)
     const options = { limit: PAGE, offset: (page - 1) * PAGE, filters, signal: controller.signal }
     async function load() {
       try {
@@ -180,6 +187,13 @@ export default function Oddities() {
     setParams(next)
   }
 
+  // A plain click opens the viewer; Ctrl/Cmd/Shift/middle click keeps the normal link behaviour.
+  function openViewer(e, i) {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    setViewing(i)
+  }
+
   function goToPage(p) {
     update({ p: p > 1 ? String(p) : '' }, { keepPage: true })
     listTop.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -199,7 +213,7 @@ export default function Oddities() {
     if (key === sourceKey) return
     const theme = source.themes.find((t) => t.q === query)
     const q = theme ? SOURCES[key].themes.find((t) => t.label === theme.label)?.q || '' : params.get('q') || ''
-    update({ src: key === 'met' ? '' : key, q, ...Object.fromEntries(SOURCE_ONLY_KEYS.map((k) => [k, ''])) })
+    update({ src: key === DEFAULT_SOURCE ? '' : key, q, ...Object.fromEntries(SOURCE_ONLY_KEYS.map((k) => [k, ''])) })
   }
 
   function clearFilters() {
@@ -312,11 +326,12 @@ export default function Oddities() {
 
       {status === 'ready' && items.length > 0 && (
         <ul className="catalog">
-          {items.map((item) => (
+          {items.map((item, i) => (
             <li key={item.external_id} className="card">
-              {/* Image and title open the exhibit page; the catalog address goes along for "Atgal". */}
+              {/* Image and title open the exhibit in the viewer. They stay real links, so
+                  Ctrl+click or "open in new tab" still opens the exhibit's own page. */}
               <Link to={`/eksponatas/${item.source}/${item.external_id}`} state={{ fromSearch }}
-                className="card-img" tabIndex={-1} aria-hidden="true">
+                onClick={(e) => openViewer(e, i)} className="card-img" tabIndex={-1} aria-hidden="true">
                 <img src={item.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" />
               </Link>
               <div className="card-body">
@@ -324,7 +339,8 @@ export default function Oddities() {
                 {item.isHighlight && <span className="tag tag-desc">Šedevras</span>}
                 {item.hasDescription && <span className="tag tag-desc">Su aprašymu</span>}
                 <h3 className="card-title">
-                  <Link to={`/eksponatas/${item.source}/${item.external_id}`} state={{ fromSearch }}>
+                  <Link to={`/eksponatas/${item.source}/${item.external_id}`} state={{ fromSearch }}
+                    onClick={(e) => openViewer(e, i)}>
                     {item.title}
                   </Link>
                 </h3>
@@ -337,6 +353,9 @@ export default function Oddities() {
             </li>
           ))}
         </ul>
+      )}
+      {status === 'ready' && items.length > 0 && (
+        <CatalogViewer cards={items} index={viewing} onClose={closeViewer} onIndex={setViewing} />
       )}
 
       {status !== 'error' && pages > 1 && (

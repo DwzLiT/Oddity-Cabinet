@@ -18,7 +18,7 @@ const WIKI_API = 'https://en.wikipedia.org/w/api.php'
 const COMMONS_API = 'https://commons.wikimedia.org/w/api.php'
 // Wikimedia asks browser apps to name themselves; a generic name, no personal data.
 const headers = { 'Api-User-Agent': 'OddityCabinet/0.1 (student project)' }
-const getJson = createApiClient('Wikimedia API', { cachePrefix: 'museums:v1:', timeoutMs: 15000, headers })
+const getJson = createApiClient('Wikimedia API', { cachePrefix: 'museums:v2:', timeoutMs: 15000, headers })
 
 // wiki = English Wikipedia title (null = no article about the museum itself).
 // cats = Commons categories with photos of the museum and its collection (checked 2026-11-11).
@@ -103,11 +103,11 @@ const PICTURE_HOSTS = ['https://upload.wikimedia.org/', 'https://thumb.wikimedia
 const COMMONS_PAGE = 'https://commons.wikimedia.org/'
 
 // Commons metadata is HTML (e.g. the author is a link). We keep plain text only.
-const plain = (html) => htmlToParagraphs(String(html || '')).join(' ').slice(0, 200)
+const plain = (html) => htmlToParagraphs(String(html || '')).join(' ').slice(0, 600)
 // Commons sometimes writes the author twice ("Unknown authorUnknown author"): keep one.
 function authorText(meta) {
   const text = (plain(meta.Artist?.value) || plain(meta.Credit?.value)).replace(/^(.+?)\s*\1$/, '$1')
-  return !text || /^unknown( author)?$/i.test(text) ? 'nežinomas autorius' : text
+  return !text || /^unknown( author)?$/i.test(text) ? 'nežinomas autorius' : text.slice(0, 200)
 }
 
 // One Commons file with imageinfo -> a photo we may show, or null.
@@ -119,13 +119,24 @@ function toPhoto(page) {
   const thumb = info.thumburl || ''
   const link = info.descriptionurl || ''
   if (!PICTURE_HOSTS.some((h) => thumb.startsWith(h)) || !link.startsWith(COMMONS_PAGE)) return null
+  // A bigger picture for the viewer: Wikimedia's 1280 px step, or the original if it is smaller.
+  // (Originals can be 10+ MB, so we never load a big original.)
+  const original = info.url || ''
+  const large = info.width > 0 && info.width <= 1280 && PICTURE_HOSTS.some((h) => original.startsWith(h))
+    ? original
+    : thumb.replace(/\/\d+px-/, '/1280px-')
   const fileName = (page.title || '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ')
   const licenseUrl = String(meta.LicenseUrl?.value || '')
   return {
     id: String(page.pageid),
-    title: plain(meta.ObjectName?.value) || fileName,
+    title: (plain(meta.ObjectName?.value) || fileName).slice(0, 200),
     thumb,
+    large,
+    width: info.width || 0,
+    height: info.height || 0,
     link,
+    description: plain(meta.ImageDescription?.value).slice(0, 500),
+    date: plain(meta.DateTimeOriginal?.value).slice(0, 60),
     author: authorText(meta),
     license: plain(meta.LicenseShortName?.value) || meta.License.value,
     licenseUrl: /^https?:\/\//.test(licenseUrl) ? licenseUrl.replace(/^http:/, 'https:') : '',
@@ -134,8 +145,8 @@ function toPhoto(page) {
 
 const IMAGE_PROPS = {
   prop: 'imageinfo',
-  iiprop: 'url|extmetadata|mime',
-  iiextmetadatafilter: 'License|LicenseShortName|LicenseUrl|Artist|Credit|ObjectName',
+  iiprop: 'url|extmetadata|mime|size',
+  iiextmetadatafilter: 'License|LicenseShortName|LicenseUrl|Artist|Credit|ObjectName|ImageDescription|DateTimeOriginal',
 }
 
 function url(base, params) {
