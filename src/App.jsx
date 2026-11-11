@@ -1,0 +1,52 @@
+import { NavLink, Route, Routes } from 'react-router-dom'
+import { isSupabaseConfigured } from './lib/supabase.js'
+import Explore from './pages/Explore.jsx'
+import Illusions from './pages/Illusions.jsx'
+import Oddities from './pages/Oddities.jsx'
+import MyMuseum from './pages/MyMuseum.jsx'
+import Login from './pages/Login.jsx'
+import NotFound from './pages/NotFound.jsx'
+
+const links = [
+  { to: '/', label: 'Atrasti', end: true },
+  { to: '/iliuzijos', label: 'Iliuzijos' },
+  { to: '/keistenybes', label: 'Keistenybės' },
+  { to: '/mano-muziejus', label: 'Mano muziejus' },
+]
+
+export default function App() {
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <NavLink to="/" className="brand">Oddity Cabinet</NavLink>
+        <nav className="nav">
+          {links.map((l) => (
+            <NavLink key={l.to} to={l.to} end={l.end}>{l.label}</NavLink>
+          ))}
+        </nav>
+        <NavLink to="/prisijungti" className="nav-login">Prisijungti</NavLink>
+      </header>
+
+      {!isSupabaseConfigured && (
+        <p className="banner" role="alert">
+          Trūksta Supabase nustatymų: sukurkite <code>.env.local</code> pagal <code>.env.example</code>.
+        </p>
+      )}
+
+      <main className="page">
+        <Routes>
+          <Route path="/" element={<Explore />} />
+          <Route path="/iliuzijos" element={<Illusions />} />
+          <Route path="/keistenybes" element={<Oddities />} />
+          <Route path="/mano-muziejus" element={<MyMuseum />} />
+          <Route path="/prisijungti" element={<Login />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+
+      <footer className="footer">
+        Eksponatai iš viešų muziejų ir mokslo duomenų bazių. Prie kiekvieno nurodomas šaltinis ir licencija.
+      </footer>
+    </div>
+  )
+}

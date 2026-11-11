@@ -1,0 +1,79 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500;600&display=swap');
+
+:root {
+  --bg: #13100c;
+  --bg-raised: #1d1812;
+  --ink: #efe6d2;
+  --ink-muted: #b3a68b;
+  --brass: #c9a35c;
+  --brass-dim: #7a6236;
+  --line: #3a2f22;
+  --danger: #e07a5f;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at top, #241c13 0%, var(--bg) 60%) fixed;
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--brass); }
+code { font-size: 0.9em; color: var(--brass); }
+
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+
+.topbar {
+  display: flex; align-items: center; gap: 2rem; flex-wrap: wrap;
+  padding: 1.1rem clamp(1rem, 4vw, 3rem);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  font-family: var(--font-display); font-size: 1.6rem; font-weight: 700;
+  letter-spacing: 0.04em; color: var(--ink); text-decoration: none;
+}
+
+.nav { display: flex; gap: 1.4rem; flex-wrap: wrap; flex: 1; }
+
+.nav a, .nav-login {
+  color: var(--ink-muted); text-decoration: none; font-size: 0.95rem;
+  padding-bottom: 2px; border-bottom: 1px solid transparent;
+}
+.nav a:hover, .nav a.active { color: var(--ink); border-bottom-color: var(--brass); }
+
+.nav-login {
+  border: 1px solid var(--brass-dim); border-radius: 999px; padding: 0.35rem 1rem; color: var(--brass);
+}
+.nav-login:hover, .nav-login.active { background: var(--brass); color: var(--bg); }
+
+.banner {
+  margin: 0; padding: 0.7rem clamp(1rem, 4vw, 3rem);
+  background: #3b1f17; color: #f4c6b8; border-bottom: 1px solid var(--danger); font-size: 0.9rem;
+}
+
+.page { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: clamp(2rem, 6vw, 5rem) clamp(1rem, 4vw, 3rem); }
+
+.eyebrow {
+  margin: 0 0 0.5rem; text-transform: uppercase; letter-spacing: 0.25em;
+  font-size: 0.75rem; color: var(--brass);
+}
+
+h1 {
+  margin: 0 0 1rem; font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(2.4rem, 6vw, 4.2rem); line-height: 1.05;
+}
+
+.lead { max-width: 60ch; color: var(--ink-muted); font-size: 1.1rem; }
+
+.footer {
+  padding: 1.5rem clamp(1rem, 4vw, 3rem); border-top: 1px solid var(--line);
+  color: var(--ink-muted); font-size: 0.85rem;
+}
