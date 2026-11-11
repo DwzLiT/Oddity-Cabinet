@@ -85,7 +85,15 @@ async function searchStrict(text, mustContain, signal) {
 //   own         = article about this very exhibit (via its Wikidata ID), e.g. "Siren (bronze sculpture)"
 //   cultureType = this kind of object in this exact culture, e.g. "Yupʼik masks"
 // Never throws for "not found"; network errors are thrown so the page can just skip the block.
-export async function findDescriptions({ wikidataId, objectName, culture }, { signal } = {}) {
+//   species     = the article about this species (iNaturalist gives its address or the Latin name)
+//   genus       = no species article: the article about its genus, e.g. "Ophiocordyceps"
+export async function findDescriptions({ wikidataId, objectName, culture, wikipediaTitle, wikipediaGenus }, { signal } = {}) {
+  if (wikipediaTitle) {
+    const species = await summary(wikipediaTitle.slice(0, 200), signal)
+    if (species) return [{ kind: 'species', term: '', ...species }]
+    const genus = wikipediaGenus ? await summary(wikipediaGenus.slice(0, 100), signal) : null
+    return genus ? [{ kind: 'genus', term: wikipediaGenus, ...genus }] : []
+  }
   if (/^Q\d+$/.test(wikidataId || '')) {
     const params = new URLSearchParams({
       action: 'wbgetentities', ids: wikidataId, props: 'sitelinks', sitefilter: 'enwiki', format: 'json', origin: '*',

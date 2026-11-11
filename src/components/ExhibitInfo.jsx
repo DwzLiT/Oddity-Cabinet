@@ -1,0 +1,182 @@
+import { Empty } from './Status.jsx'
+
+const CC0_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
+
+// Everything we know about the exhibit: description, facts, sources and licenses.
+// Shown on the exhibit page and in the catalog's photo viewer (inViewer: h2, not h1).
+// picture: the picture shown in the viewer, for the "open the original" link.
+export default function ExhibitInfo({ item, description, inViewer = false, picture = null }) {
+  const Heading = inViewer ? 'h2' : 'h1'
+  return (
+    <>
+      <span className="tag tag-oddity">Keistenybė</span>
+      {item.isHighlight && <span className="badge">Muziejaus šedevras</span>}
+      <Heading className="exhibit-h1">{item.title}</Heading>
+      <p className="exhibit-sub">{[item.objectName, item.date].filter(Boolean).join(' · ')}</p>
+
+      {description.status === 'curator'
+        ? <CuratorText title={item.curatorTitle} paragraphs={item.curatorText} funFact={item.funFact} />
+        : <Description state={description} sourceUrl={item.source_url} sourceName={item.sourceName} />}
+
+      <h2 className="info-title">Apie eksponatą</h2>
+      <dl className="facts">
+        <Fact label={item.authorLabel || 'Autorius'} value={[item.artist, item.artistBio].filter(Boolean).join(' — ')} />
+        <Fact label="Kultūra" value={item.culture} />
+        <Fact label="Šalis" value={item.country} />
+        <Fact label="Kilmės vieta" value={item.place} />
+        <Fact label="Laikotarpis" value={item.period} />
+        <Fact label="Data" value={item.date} />
+        <Fact label="Medžiaga" value={item.medium} />
+        <Fact label="Matmenys" value={item.dimensions} />
+        <Fact label="Klasifikacija" value={item.classification} />
+        <Fact label="Muziejaus skyrius" value={item.department} />
+        <Fact label="Kaip pateko į muziejų" value={item.creditLine} />
+        <Fact label={item.idLabel || 'Inventoriaus nr.'} value={item.accessionNumber} />
+        <Fact label="Galerija" value={item.gallery} />
+        {(item.extraFacts || []).map((f) => <Fact key={f.label} label={f.label} value={f.value} />)}
+      </dl>
+
+      {item.tags.length > 0 && (
+        <ul className="tags" aria-label="Temos">
+          {item.tags.map((t) => <li key={t}>{t}</li>)}
+        </ul>
+      )}
+
+      <div className="credit-box">
+        <p className="credit-title">Šaltinis ir licencija</p>
+        <p>
+          <a href={item.source_url} target="_blank" rel="noopener noreferrer">{item.sourceName}</a>
+          {' · '}{item.idLabel || 'Inv. nr.'} {item.accessionNumber || item.external_id}
+        </p>
+        {item.imageCredit && <p>Nuotrauka: {item.imageCredit}</p>}
+        <p>
+          {item.imageCredit ? 'Nuotraukos licencija' : 'Licencija'}:{' '}
+          <a href={item.licenseUrl || CC0_URL} target="_blank" rel="noopener noreferrer">{item.license}</a>
+          {' – '}{item.licenseNote || 'galima laisvai naudoti, nurodant šaltinį.'}
+        </p>
+        {description.status === 'ready' && <WikipediaCredit blocks={description.data} />}
+        {description.status === 'curator' && (item.textCredit ? (
+          <p>
+            {item.textCredit.label}:{' '}
+            <a href={item.textCredit.url} target="_blank" rel="noopener noreferrer">{item.textCredit.name}</a>, licencija{' '}
+            <a href={item.textCredit.licenseUrl} target="_blank" rel="noopener noreferrer">{item.textCredit.license}</a>.
+          </p>
+        ) : (
+          <p>
+            Aprašymo tekstas: {item.sourceName}, taip pat viešasis domenas (CC0).
+          </p>
+        ))}
+        <p className="credit-note">Tekstai rodomi originalo kalba (anglų).</p>
+      </div>
+      {picture && picture.large !== picture.view && (
+        <p className="credit-note">
+          <a href={picture.large} target="_blank" rel="noopener noreferrer">Atidaryti originalo dydžio nuotrauką</a>
+          {' '}(gali būti didelis failas).
+        </p>
+      )}
+    </>
+  )
+}
+
+// "own" = Wikipedia article about this very exhibit; "type" = general article about this kind of object.
+const DESC_HEADING = {
+  own: () => 'Apie šį eksponatą',
+  species: () => 'Apie šią rūšį',
+  genus: (term) => `Apie šią gentį (${term})`,
+  cultureType: (term, title) => `Tokie daiktai šioje kultūroje: „${title}“`,
+}
+const DESC_HINT = {
+  genus: 'Apie visą gentį, nes atskiro straipsnio apie šią rūšį Wikipedia neturi.',
+  cultureType: 'Apie tokius daiktus toje kultūroje apskritai, ne apie šį konkretų eksponatą.',
+}
+
+function Description({ state, sourceUrl, sourceName }) {
+  if (state.status === 'loading') return <p className="desc-loading">Ieškoma aprašymo Wikipedia…</p>
+  if (state.status !== 'ready') {
+    return (
+      <section className="desc" aria-label="Aprašymas">
+        <h2 className="info-title">Aprašymas</h2>
+        <p className="desc-hint">
+          Šiam eksponatui tinkamo aprašymo neradome. Daugiau informacijos rasite{' '}
+          <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{sourceName} svetainėje</a>.
+        </p>
+      </section>
+    )
+  }
+  // Only kinds this page knows how to label (protects against old data after an update).
+  return state.data.filter((d) => DESC_HEADING[d.kind]).map((d) => (
+    <section key={d.title} className="desc" aria-label="Aprašymas">
+      <h2 className="info-title">{DESC_HEADING[d.kind](d.term, d.title)}</h2>
+      {DESC_HINT[d.kind] && <p className="desc-hint">{DESC_HINT[d.kind]}</p>}
+      <p className="desc-text" lang="en">{d.text}</p>
+      <p className="desc-credit">
+        Šaltinis: <a href={d.url} target="_blank" rel="noopener noreferrer">Wikipedia, „{d.title}“</a>
+      </p>
+    </section>
+  ))
+}
+
+// The museum's own curator text (CMA). Plain text paragraphs; the license is named in the credits box.
+function CuratorText({ title, paragraphs, funFact }) {
+  return (
+    <section className="desc" aria-label="Aprašymas">
+      <h2 className="info-title">{title || 'Muziejaus kuratorių aprašymas'}</h2>
+      {paragraphs.map((text, i) => <p key={i} className="desc-text" lang="en">{text}</p>)}
+      {funFact && (
+        <p className="desc-fact"><strong>Ar žinojote?</strong> <span lang="en">{funFact}</span></p>
+      )}
+    </section>
+  )
+}
+
+// CC BY-SA requires naming the license; it's shown once, in the credits box at the bottom.
+function WikipediaCredit({ blocks }) {
+  if (!blocks?.length) return null
+  return (
+    <p>
+      Aprašymų tekstai: Wikipedia ({blocks.map((d, i) => (
+        <span key={d.title}>{i > 0 && ', '}<a href={d.url} target="_blank" rel="noopener noreferrer">„{d.title}“</a></span>
+      ))}), licencija{' '}
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.lt" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.
+    </p>
+  )
+}
+
+function Fact({ label, value }) {
+  if (!value) return null
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </>
+  )
+}
+
+// Small pictures under the big one; a click makes that picture big.
+export function Thumbs({ pictures, shown, onShow }) {
+  if (pictures.length < 2) return null
+  return (
+    <ul className="thumbs" aria-label="Kitos nuotraukos">
+      {pictures.map((pic, i) => (
+        <li key={pic.small}>
+          <button type="button" className={`thumb${i === shown ? ' active' : ''}`}
+            aria-label={`Nuotrauka ${i + 1}`} aria-pressed={i === shown} onClick={() => onShow(i)}>
+            <img src={pic.small} alt="" loading="lazy" referrerPolicy="no-referrer" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function CannotShow({ item }) {
+  return (
+    <Empty title="Šio eksponato parodyti negalime">
+      <p>
+        „{item.title}“ neturi nuotraukos su tinkama licencija (viešasis domenas, CC0, CC BY ar CC BY-SA),
+        todėl pagal mūsų taisykles jo nerodome.
+        Jį galite pamatyti <a href={item.source_url} target="_blank" rel="noopener noreferrer">šaltinio svetainėje</a>.
+      </p>
+    </Empty>
+  )
+}
