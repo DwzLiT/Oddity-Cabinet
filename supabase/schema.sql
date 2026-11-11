@@ -24,7 +24,7 @@ create table public.museum_items (
   user_id       uuid not null default auth.uid() references auth.users (id) on delete cascade,
   user_email    text default (auth.jwt() ->> 'email'),
   type          text not null check (type in ('illusion', 'oddity')),
-  source        text not null check (source in ('met', 'aic', 'wiki', 'inat', 'smithsonian', 'local')),
+  source        text not null check (source in ('met', 'cma', 'wellcome', 'inat', 'wiki', 'smithsonian', 'local', 'aic')),
   external_id   text not null,
   title         text not null check (char_length(title) <= 300),
   image_url     text,

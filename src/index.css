@@ -277,6 +277,30 @@ button.nav-login { background: none; font: inherit; cursor: pointer; }
   background: #1a150e; font-size: 0.9rem;
 }
 .credit-box p { margin: 0.25rem 0; }
+
+/* "Išsaugoti į salę" box on the exhibit page and in the viewer */
+.save-box {
+  margin-top: 2rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg-raised); gap: 0.8rem;
+}
+.save-box p { margin: 0; }
+.save-title { font-family: var(--font-display); font-size: 1.3rem; color: var(--ink); }
+.save-hint { font-size: 0.88rem; color: var(--ink-muted); }
+.save-box .btn { justify-self: start; }
+.form select {
+  background: var(--bg-raised); border: 1px solid var(--line); color: var(--ink);
+  font: inherit; padding: 0.6rem 0.7rem; border-radius: 8px;
+}
+.form select:focus { outline: 2px solid var(--brass-dim); border-color: var(--brass); }
+.link-btn {
+  background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; text-decoration: underline;
+}
+
+/* Saved exhibit in "Mano muziejus" */
+.exhibit-title a { color: var(--ink); text-decoration: none; }
+.exhibit-title a:hover { color: var(--brass); }
+.exhibit-credit { margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--ink-muted); }
+.exhibit .link-danger { margin-top: 0.2rem; font-size: 0.78rem; }
 .credit-title { font-size: 0.75rem !important; text-transform: uppercase; letter-spacing: 0.15em; color: var(--brass); }
 .credit-note { color: var(--ink-muted); font-size: 0.8rem; }
 
@@ -325,9 +349,12 @@ h1 {
   background: var(--bg-raised); border: 1px solid var(--line); border-radius: 14px;
 }
 .lightbox-media-col { display: flex; flex-direction: column; gap: 0.7rem; min-height: 0; min-width: 0; }
-.lightbox-media { margin: 0; flex: 1 1 auto; min-height: 0; display: grid; place-items: center; background: #0d0b08; border-radius: 10px; overflow: hidden; }
+.lightbox-media { position: relative; margin: 0; flex: 1 1 auto; min-height: 0; background: #0d0b08; border-radius: 10px; overflow: hidden; }
 .lightbox-media-col .thumbs { margin: 0; justify-content: center; }
-.lightbox-media img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+/* The picture fills the frame and object-fit shrinks it to fit whole (never cropped).
+   A plain max-height: 100% didn't work: the frame's height comes from flex, so a tall
+   picture grew past it and the frame cut it off (looked zoomed in). */
+.lightbox-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
 .lightbox-info { overflow-y: auto; padding-right: 0.4rem; }
 .lightbox-title { margin: 0.2rem 0 0.8rem; font-family: var(--font-display); font-size: 1.5rem; line-height: 1.25; }
 .lightbox-nav { display: flex; align-items: center; justify-content: center; gap: 0.8rem; flex-wrap: wrap; }
