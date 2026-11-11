@@ -2,17 +2,22 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { getMetObject, metErrorText } from '../sources/met.js'
 import { cmaErrorText, getCmaObject } from '../sources/cma.js'
+import { getWellcomeObject, wellcomeErrorText } from '../sources/wellcome.js'
+import { getInatObject, inatErrorText } from '../sources/inaturalist.js'
 import { findDescriptions } from '../sources/wikipedia.js'
 import { useMetRetry } from '../lib/useMetRetry.js'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
 
-// Which sources this page can show. More come later (Wikipedia, iNaturalist).
-const LOADERS = { met: getMetObject, cma: getCmaObject }
-const ERROR_TEXT = { met: metErrorText, cma: cmaErrorText }
+// Which sources this page can show.
+const LOADERS = { met: getMetObject, cma: getCmaObject, wellcome: getWellcomeObject, inat: getInatObject }
+const ERROR_TEXT = { met: metErrorText, cma: cmaErrorText, wellcome: wellcomeErrorText, inat: inatErrorText }
+const CC0_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
 // `search` is used when the visitor opened the link directly (not from the catalog).
 const BACK = {
   met: { to: '/keistenybes', search: '', label: 'Atgal į keistenybes' },
   cma: { to: '/keistenybes', search: '?src=cma', label: 'Atgal į keistenybes' },
+  wellcome: { to: '/keistenybes', search: '?src=wellcome', label: 'Atgal į keistenybes' },
+  inat: { to: '/keistenybes', search: '?src=inat', label: 'Atgal į keistenybes' },
 }
 
 export default function Exhibit() {
@@ -54,7 +59,7 @@ export default function Exhibit() {
     return () => controller.abort()
   }, [load, id, reloadKey])
 
-  // A real curator text from the museum (CMA) is the best description; then we don't ask Wikipedia.
+  // A real curator text from the museum (CMA, Wellcome) is the best description; then we don't ask Wikipedia.
   const hasCurator = loadStatus === 'ready' && item?.curatorText?.length > 0
 
   // Description from Wikipedia, loaded after the exhibit. It's optional: if Wikipedia is slow
@@ -100,8 +105,9 @@ export default function Exhibit() {
       {status === 'ready' && !canShow && (
         <Empty title="Šio eksponato parodyti negalime">
           <p>
-            „{item.title}“ nėra viešajame domene arba neturi nuotraukos, todėl pagal mūsų taisykles jo nerodome.
-            Jį galite pamatyti <a href={item.source_url} target="_blank" rel="noopener noreferrer">muziejaus svetainėje</a>.
+            „{item.title}“ neturi nuotraukos su tinkama licencija (viešasis domenas, CC0, CC BY ar CC BY-SA),
+            todėl pagal mūsų taisykles jo nerodome.
+            Jį galite pamatyti <a href={item.source_url} target="_blank" rel="noopener noreferrer">šaltinio svetainėje</a>.
           </p>
         </Empty>
       )}
@@ -135,12 +141,12 @@ export default function Exhibit() {
             <p className="exhibit-sub">{[item.objectName, item.date].filter(Boolean).join(' · ')}</p>
 
             {description.status === 'curator'
-              ? <CuratorText paragraphs={item.curatorText} funFact={item.funFact} />
+              ? <CuratorText title={item.curatorTitle} paragraphs={item.curatorText} funFact={item.funFact} />
               : <Description state={description} sourceUrl={item.source_url} sourceName={item.sourceName} />}
 
             <h2 className="info-title">Apie eksponatą</h2>
             <dl className="facts">
-              <Fact label="Autorius" value={[item.artist, item.artistBio].filter(Boolean).join(' — ')} />
+              <Fact label={item.authorLabel || 'Autorius'} value={[item.artist, item.artistBio].filter(Boolean).join(' — ')} />
               <Fact label="Kultūra" value={item.culture} />
               <Fact label="Šalis" value={item.country} />
               <Fact label="Kilmės vieta" value={item.place} />
@@ -151,8 +157,9 @@ export default function Exhibit() {
               <Fact label="Klasifikacija" value={item.classification} />
               <Fact label="Muziejaus skyrius" value={item.department} />
               <Fact label="Kaip pateko į muziejų" value={item.creditLine} />
-              <Fact label="Inventoriaus nr." value={item.accessionNumber} />
+              <Fact label={item.idLabel || 'Inventoriaus nr.'} value={item.accessionNumber} />
               <Fact label="Galerija" value={item.gallery} />
+              {(item.extraFacts || []).map((f) => <Fact key={f.label} label={f.label} value={f.value} />)}
             </dl>
 
             {item.tags.length > 0 && (
@@ -165,18 +172,26 @@ export default function Exhibit() {
               <p className="credit-title">Šaltinis ir licencija</p>
               <p>
                 <a href={item.source_url} target="_blank" rel="noopener noreferrer">{item.sourceName}</a>
-                {' · '}Inv. nr. {item.accessionNumber || item.external_id}
+                {' · '}{item.idLabel || 'Inv. nr.'} {item.accessionNumber || item.external_id}
               </p>
+              {item.imageCredit && <p>Nuotrauka: {item.imageCredit}</p>}
               <p>
-                Licencija: <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank"
-                  rel="noopener noreferrer">{item.license}</a> – galima laisvai naudoti, nurodant šaltinį.
+                {item.imageCredit ? 'Nuotraukos licencija' : 'Licencija'}:{' '}
+                <a href={item.licenseUrl || CC0_URL} target="_blank" rel="noopener noreferrer">{item.license}</a>
+                {' – '}{item.licenseNote || 'galima laisvai naudoti, nurodant šaltinį.'}
               </p>
               {description.status === 'ready' && <WikipediaCredit blocks={description.data} />}
-              {description.status === 'curator' && (
+              {description.status === 'curator' && (item.textCredit ? (
+                <p>
+                  {item.textCredit.label}:{' '}
+                  <a href={item.textCredit.url} target="_blank" rel="noopener noreferrer">{item.textCredit.name}</a>, licencija{' '}
+                  <a href={item.textCredit.licenseUrl} target="_blank" rel="noopener noreferrer">{item.textCredit.license}</a>.
+                </p>
+              ) : (
                 <p>
                   Aprašymo tekstas: {item.sourceName}, taip pat viešasis domenas (CC0).
                 </p>
-              )}
+              ))}
               <p className="credit-note">Tekstai rodomi originalo kalba (anglų).</p>
             </div>
           </div>
@@ -189,9 +204,12 @@ export default function Exhibit() {
 // "own" = Wikipedia article about this very exhibit; "type" = general article about this kind of object.
 const DESC_HEADING = {
   own: () => 'Apie šį eksponatą',
+  species: () => 'Apie šią rūšį',
+  genus: (term) => `Apie šią gentį (${term})`,
   cultureType: (term, title) => `Tokie daiktai šioje kultūroje: „${title}“`,
 }
 const DESC_HINT = {
+  genus: 'Apie visą gentį, nes atskiro straipsnio apie šią rūšį Wikipedia neturi.',
   cultureType: 'Apie tokius daiktus toje kultūroje apskritai, ne apie šį konkretų eksponatą.',
 }
 
@@ -202,7 +220,7 @@ function Description({ state, sourceUrl, sourceName }) {
       <section className="desc" aria-label="Aprašymas">
         <h2 className="info-title">Aprašymas</h2>
         <p className="desc-hint">
-          Šiam eksponatui tinkamo aprašymo neradome. Muziejaus aprašymą rasite{' '}
+          Šiam eksponatui tinkamo aprašymo neradome. Daugiau informacijos rasite{' '}
           <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{sourceName} svetainėje</a>.
         </p>
       </section>
@@ -222,10 +240,10 @@ function Description({ state, sourceUrl, sourceName }) {
 }
 
 // The museum's own curator text (CMA). Plain text paragraphs; the license is named in the credits box.
-function CuratorText({ paragraphs, funFact }) {
+function CuratorText({ title, paragraphs, funFact }) {
   return (
     <section className="desc" aria-label="Aprašymas">
-      <h2 className="info-title">Muziejaus kuratorių aprašymas</h2>
+      <h2 className="info-title">{title || 'Muziejaus kuratorių aprašymas'}</h2>
       {paragraphs.map((text, i) => <p key={i} className="desc-text" lang="en">{text}</p>)}
       {funFact && (
         <p className="desc-fact"><strong>Ar žinojote?</strong> <span lang="en">{funFact}</span></p>

@@ -6,6 +6,8 @@ import {
 import {
   CMA_DEPARTMENTS, CMA_ERAS, CMA_MEDIUMS, CMA_PLACES, CMA_THEMES, cmaErrorText, searchCma,
 } from '../sources/cma.js'
+import { WELLCOME_ERAS, WELLCOME_THEMES, searchWellcome, wellcomeErrorText } from '../sources/wellcome.js'
+import { INAT_THEMES, inatErrorText, searchInat } from '../sources/inaturalist.js'
 import { useMetRetry } from '../lib/useMetRetry.js'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
 import Pagination from '../components/Pagination.jsx'
@@ -14,11 +16,17 @@ const PAGE = 18
 const DEBOUNCE_MS = 400
 const FILTER_KEYS = ['department', 'place', 'era', 'medium', 'highlight', 'onView']
 
-// Two museums. Place, era and material use the same values in both; departments differ.
+// Museums and one nature source. Place, era and material use the same values everywhere they
+// exist; departments differ. `checks` are the yes/no filters a source understands.
+const MUSEUM_CHECKS = ['highlight', 'onView']
+const PUBLIC_DOMAIN = 'Rodomi tik viešojo domeno (CC0) eksponatai su nuotrauka.'
 const SOURCES = {
   met: {
     label: 'Met (Niujorkas)',
     name: 'Metropoliteno meno muziejaus (Niujorkas)',
+    lead: PUBLIC_DOMAIN,
+    loading: 'Atrakinamos Met saugyklos…',
+    checks: MUSEUM_CHECKS,
     themes: MET_THEMES,
     search: searchMet,
     errorText: metErrorText,
@@ -32,6 +40,9 @@ const SOURCES = {
   cma: {
     label: 'CMA (Klivlendas)',
     name: 'Klivlando meno muziejaus (Cleveland Museum of Art)',
+    lead: PUBLIC_DOMAIN,
+    loading: 'Atrakinamos Klivlando saugyklos…',
+    checks: MUSEUM_CHECKS,
     // Each museum has its own themes: CMA lacks some Met topics and is sorted by size.
     themes: CMA_THEMES,
     search: searchCma,
@@ -43,9 +54,33 @@ const SOURCES = {
       { key: 'medium', label: 'Medžiaga', options: CMA_MEDIUMS },
     ],
   },
+  wellcome: {
+    label: 'Wellcome (medicina)',
+    name: 'Wellcome Collection (Londonas) medicinos istorijos',
+    lead: 'Rodomi tik viešojo domeno arba CC BY / CC BY-SA licencijos atvaizdai; prie kiekvieno nurodomas autorius ir licencija.',
+    loading: 'Atveriamos Wellcome anatomijos spintos…',
+    checks: [],
+    themes: WELLCOME_THEMES,
+    search: searchWellcome,
+    errorText: wellcomeErrorText,
+    selects: [{ key: 'era', label: 'Laikotarpis', options: WELLCOME_ERAS }],
+  },
+  inat: {
+    label: 'iNaturalist (gamta)',
+    name: 'gamtos stebėtojų platformos iNaturalist',
+    lead: 'Tai ne muziejus: gyvus keistus organizmus gamtoje nufotografavo žmonės, o rūšį patvirtino bendruomenė. Rodomos tik CC0, CC BY ar CC BY-SA nuotraukos su autoriumi.',
+    loading: 'Sekama pėdsakais per pelkes…',
+    checks: [],
+    themes: INAT_THEMES,
+    search: searchInat,
+    errorText: inatErrorText,
+    selects: [],
+  },
 }
+const SOURCE_KEYS = Object.keys(SOURCES)
 // Filters whose values mean something only in one museum.
 const SOURCE_ONLY_KEYS = ['department']
+const CHECK_LABELS = { highlight: 'Tik muziejaus šedevrai', onView: 'Dabar eksponuojami salėse' }
 // When the Met refuses or doesn't answer, we show CMA instead of an error (a safety net for the
 // presentation, in case the Met blocks the school network).
 const FALLBACK_KINDS = ['blocked', 'server']
@@ -53,16 +88,20 @@ const FALLBACK_KINDS = ['blocked', 'server']
 export default function Oddities() {
   // Search, filters and page live in the address bar, so Back, reload and shared links keep them.
   const [params, setParams] = useSearchParams()
-  const sourceKey = params.get('src') === 'cma' ? 'cma' : 'met'
+  // Only known sources: anything else in the address falls back to the Met.
+  const sourceKey = SOURCE_KEYS.includes(params.get('src')) ? params.get('src') : 'met'
   const source = SOURCES[sourceKey]
   const query = params.get('q') || source.themes[0].q
   const page = Math.max(1, Number.parseInt(params.get('p'), 10) || 1)
-  const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, params.get(k) || '']))
+  // Only filters this source understands count (a leftover "?medium=Gold" means nothing at iNaturalist).
+  const usable = [...source.selects.map((s) => s.key), ...source.checks]
+  const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, usable.includes(k) ? params.get(k) || '' : '']))
   const activeCount = FILTER_KEYS.filter((k) => filters[k]).length
 
   const [draft, setDraft] = useState('')
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
+  const [note, setNote] = useState('') // e.g. Wellcome: "duplicates left out, with description first"
   // Set when the Met failed and we show CMA instead: { kind } of the Met error.
   const [fallback, setFallback] = useState(null)
   const [status, setStatus] = useState('loading') // loading | error | ready
@@ -108,6 +147,7 @@ export default function Oddities() {
         .then((res) => {
           setItems(res.items)
           setTotal(res.total)
+          setNote(res.note || '')
           setFallback(res.fallback)
           setStatus('ready')
         })
@@ -148,7 +188,8 @@ export default function Oddities() {
     update({ q: draft.trim() })
   }
 
-  // Switching museum keeps the shared filters, but drops the department. A typed search stays;
+  // Switching museum keeps the shared filters, but drops the department (filters the new source
+  // doesn't know are ignored there, see `usable`). A typed search stays;
   // a theme becomes the other museum's theme with the same name (e.g. "Kuriozų kabinetai"),
   // or that museum's first theme if it has no such one (e.g. CMA has no "Automatai").
   function switchSource(key) {
@@ -172,8 +213,7 @@ export default function Oddities() {
       <p className="eyebrow">Salė III</p>
       <h1>Keistenybės</h1>
       <p className="lead">
-        Tikri keisti daiktai iš {SOURCES[shownKey].name} archyvo.
-        Rodomi tik viešojo domeno (CC0) eksponatai su nuotrauka.
+        Tikros keistenybės iš {SOURCES[shownKey].name} archyvo. {SOURCES[shownKey].lead}
       </p>
 
       <div className="catalog-controls">
@@ -198,11 +238,12 @@ export default function Oddities() {
 
         <form className="search" onSubmit={submitSearch} role="search">
           <input type="search" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)}
-            placeholder="Ieškoti angliškai, pvz. skull, unicorn, clock" aria-label="Paieška muziejaus kolekcijoje" />
+            placeholder={sourceKey === 'inat' ? 'Ieškoti rūšies angliškai arba lotyniškai, pvz. octopus' : 'Ieškoti angliškai, pvz. skull, unicorn, clock'}
+            aria-label="Paieška kolekcijoje" />
           <button className="btn" type="submit">Ieškoti</button>
         </form>
 
-        <fieldset className="filters">
+        {(source.selects.length > 0 || source.checks.length > 0) && <fieldset className="filters">
           <legend>Filtrai{activeCount > 0 && ` (${activeCount})`}</legend>
           {source.selects.map((s) => (
             <label key={s.key} className="filter">
@@ -213,24 +254,22 @@ export default function Oddities() {
               </select>
             </label>
           ))}
-          <label className="check">
-            <input type="checkbox" checked={Boolean(filters.highlight)}
-              onChange={(e) => update({ highlight: e.target.checked ? '1' : '' })} />
-            Tik muziejaus šedevrai
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={Boolean(filters.onView)}
-              onChange={(e) => update({ onView: e.target.checked ? '1' : '' })} />
-            Dabar eksponuojami salėse
-          </label>
+          {source.checks.map((key) => (
+            <label key={key} className="check">
+              <input type="checkbox" checked={Boolean(filters[key])}
+                onChange={(e) => update({ [key]: e.target.checked ? '1' : '' })} />
+              {CHECK_LABELS[key]}
+            </label>
+          ))}
           {activeCount > 0 && (
             <button type="button" className="link-danger" onClick={clearFilters}>Išvalyti filtrus</button>
           )}
-        </fieldset>
+        </fieldset>}
 
         <p className="search-note" ref={listTop}>
           Rodoma: <strong>{themeLabel || query}</strong>
           {status === 'ready' && total > 0 && <> · rasta {total.toLocaleString('lt-LT')} įrašų su nuotrauka</>}
+          {status === 'ready' && total > 0 && note && <> ({note})</>}
         </p>
       </div>
 
@@ -246,7 +285,7 @@ export default function Oddities() {
         </div>
       )}
 
-      {status === 'loading' && <Loading text="Atrakinamos Met saugyklos…" />}
+      {status === 'loading' && <Loading text={source.loading} />}
       {status === 'error' && <ErrorState text={source.errorText(errorKind, retryIn)} onRetry={retryNow} />}
       {status === 'ready' && total === 0 && (
         <Empty title="Nieko neradome">
@@ -262,8 +301,9 @@ export default function Oddities() {
         </Empty>
       )}
       {status === 'ready' && total > 0 && page <= pages && items.length === 0 && (
-        <Empty title="Šiame puslapyje nėra viešojo domeno eksponatų">
-          <p>Visi šio puslapio įrašai saugomi autorių teisių, todėl jų nerodome. Pabandykite kitą puslapį.</p>
+        <Empty title="Šiame puslapyje nėra tinkamos licencijos eksponatų">
+          <p>Visi šio puslapio įrašai saugomi autorių teisių arba turi netinkamą licenciją, todėl jų nerodome.
+            Pabandykite kitą puslapį.</p>
         </Empty>
       )}
 
@@ -278,6 +318,7 @@ export default function Oddities() {
               </Link>
               <div className="card-body">
                 <span className="tag tag-oddity">Keistenybė</span>
+                {item.hasDescription && <span className="tag tag-desc">Su aprašymu</span>}
                 <h3 className="card-title">
                   <Link to={`/eksponatas/${item.source}/${item.external_id}`} state={{ fromSearch }}>
                     {item.title}

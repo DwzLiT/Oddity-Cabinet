@@ -7,6 +7,7 @@
 // (2026-11-11, also on a phone's mobile network), so they can't be shown inside our page.
 
 import { createSessionCache } from '../lib/sessionCache.js'
+import { htmlToParagraphs } from '../lib/htmlText.js'
 import { MET_ERAS, MET_MEDIUMS, MET_PLACES } from './met.js'
 
 const BASE = 'https://openaccess-api.clevelandart.org/api/artworks/'
@@ -120,17 +121,6 @@ async function getJson(url, signal) {
 // Only the fields a catalog card needs, so answers (and the cache) stay small.
 const CARD_FIELDS = ['id', 'accession_number', 'title', 'creation_date', 'creators', 'culture', 'technique', 'department', 'type',
   'images', 'url', 'share_license_status']
-
-// CMA texts contain a little HTML (<em>, <p>). We never put that HTML into the page: DOMParser reads
-// it without running scripts or loading images, and we keep only the plain text of each paragraph.
-function htmlToParagraphs(html) {
-  if (!html) return []
-  const doc = new DOMParser().parseFromString(html, 'text/html')
-  doc.querySelectorAll('script, style, template').forEach((el) => el.remove())
-  const blocks = [...doc.body.querySelectorAll('p, li')]
-  const texts = (blocks.length ? blocks : [doc.body]).map((el) => el.textContent.replace(/\s+/g, ' ').trim())
-  return texts.filter(Boolean)
-}
 
 const firstCreator = (obj) => obj.creators?.[0]?.description || ''
 const firstCulture = (obj) => obj.culture?.[0] || ''
