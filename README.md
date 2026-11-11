@@ -41,4 +41,4 @@ Reikšmės niekada nekeliamos į repo (`.env.local` yra `.gitignore`).
 
 ## Turinio šaltiniai
 
-The Met Museum, Art Institute of Chicago, Wikipedia / Wikimedia, iNaturalist, Smithsonian Open Access. Prie kiekvieno eksponato rodomas šaltinis, autorius ir licencija. Iliuzijos sukurtos pačių (CSS / SVG / JavaScript).
+The Met Museum, Cleveland Museum of Art, Wikipedia / Wikimedia, iNaturalist, Smithsonian Open Access. Prie kiekvieno eksponato rodomas šaltinis, autorius ir licencija. Iliuzijos sukurtos pačių (CSS / SVG / JavaScript).
