@@ -8,15 +8,30 @@ const BASE = 'https://collectionapi.metmuseum.org/public/collection'
 const TIMEOUT_MS = 10000
 
 // Ready-made themes for the oddities hall (English, because the Met indexes English text).
+// Sorted from the most works to the fewest, like CMA's (counted 2026-11-11, with image; the Met
+// can't count public-domain works only, so the real number shown is a bit lower).
+// Labels match CMA_THEMES on purpose: switching museums keeps a theme with the same label.
+// The last three exist only at the Met. CMA's "Įvairūs" is left out: the Met has no such type.
 export const MET_THEMES = [
-  { q: 'automaton', label: 'Automatai' },
-  { q: 'memento mori', label: 'Memento mori' },
-  { q: 'amulet', label: 'Amuletai' },
-  { q: 'mermaid', label: 'Undinės' },
-  { q: 'curiosity cabinet', label: 'Kuriozų kabinetai' },
-  { q: 'mechanical toy', label: 'Mechaniniai žaislai' },
-  { q: 'reliquary', label: 'Relikvijoriai' },
-  { q: 'mask', label: 'Kaukės' },
+  { q: 'dragon', label: 'Drakonai' }, // ~36000
+  { q: 'mask', label: 'Kaukės' }, // ~7400
+  { q: 'manuscript', label: 'Rankraščiai' }, // ~2700
+  { q: 'amulet', label: 'Amuletai' }, // ~2100
+  { q: 'skull', label: 'Kaukolės' }, // ~1800
+  { q: 'sphinx', label: 'Sfinksai' }, // ~900
+  { q: 'magic', label: 'Raganavimas' }, // ~900
+  { q: 'griffin', label: 'Grifai' }, // ~700
+  { q: 'monster', label: 'Monstrai' }, // ~670
+  { q: 'demon', label: 'Demonai' }, // ~570
+  { q: 'doll', label: 'Lėlės' }, // ~400
+  { q: 'unicorn', label: 'Vienaragiai' }, // ~340
+  { q: 'reliquary', label: 'Relikvijoriai' }, // ~340
+  { q: 'devil', label: 'Velniai' }, // ~240
+  { q: 'mermaid', label: 'Undinės' }, // ~140
+  { q: 'automaton', label: 'Automatai' }, // ~32
+  { q: 'memento mori', label: 'Memento mori' }, // ~28
+  { q: 'curiosity cabinet', label: 'Kuriozų kabinetai' }, // ~15
+  { q: 'mechanical toy', label: 'Mechaniniai žaislai' }, // ~13
 ]
 
 // Filter options. Values go straight to the Met API, labels are shown in the UI.
