@@ -86,8 +86,9 @@ export function toExhibit(obs) {
 
 // Search observations: a theme searches its taxa, anything else searches species names.
 // No filters: museum filters (era, material) mean nothing for living things.
-export async function searchInat(query, { limit = 18, offset = 0, signal } = {}) {
-  const theme = INAT_THEMES.find((t) => t.q === query)
+// taxonId (optional): search one taxon and everything under it, e.g. a genus (used for "similar exhibits").
+export async function searchInat(query, { limit = 18, offset = 0, taxonId = null, signal } = {}) {
+  const theme = /^\d{1,9}$/.test(String(taxonId)) ? { ids: String(taxonId) } : INAT_THEMES.find((t) => t.q === query)
   const params = new URLSearchParams({
     photo_license: ALLOWED.join(','),
     quality_grade: 'research', // identification confirmed by the community
@@ -186,6 +187,9 @@ export async function getInatObject(id, { signal } = {}) {
     // Without a link from iNaturalist we try the scientific name, then the genus.
     wikipediaTitle: wikipediaTitle(taxon.wikipedia_url) || taxon.name || '',
     wikipediaGenus: /^[A-Z][a-z]+ /.test(taxon.name || '') ? taxon.name.split(' ')[0] : '',
+    // The closest groups above this taxon (usually genus, then family), for "similar exhibits".
+    // ancestor_ids ends with the taxon itself.
+    relatedTaxa: (taxon.ancestor_ids || []).slice(-3, -1).reverse(),
     curatorText: [],
     funFact: '',
     idLabel: 'Stebėjimo nr.',

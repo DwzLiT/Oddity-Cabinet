@@ -8,7 +8,8 @@ import { exhibitErrorText, useExhibit } from '../lib/useExhibit.js'
 // ← / → buttons under it, and everything about the exhibit next to it (scrolls when long).
 // ← / → go to the previous / next exhibit of this catalog page.
 // cards: the catalog cards ({ source, external_id, title, image_url }).
-export default function CatalogViewer({ cards, index, onClose, onIndex }) {
+// searchHint: what the visitor searched in the catalog (helps find "similar exhibits" on save).
+export default function CatalogViewer({ cards, index, onClose, onIndex, searchHint = '' }) {
   const card = index !== null ? cards[index] : null
   // Nothing is loaded while the viewer is closed (an unknown source loads nothing).
   const { item, status, errorKind, retryIn, retryNow, description, canShow } = useExhibit(card?.source, card?.external_id)
@@ -51,7 +52,7 @@ export default function CatalogViewer({ cards, index, onClose, onIndex }) {
           )
         }
         if (!canShow) return <CannotShow item={item} />
-        return <ExhibitInfo item={item} description={description} inViewer picture={picture} />
+        return <ExhibitInfo item={item} description={description} inViewer picture={picture} searchHint={searchHint} />
       }}
     />
   )

@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
+import { findSimilar, similarText } from '../lib/similar.js'
 
 // "Išsaugoti į salę": copies a snapshot of the exhibit into museum_items.
 // The snapshot matters: the Zapier webhook only receives this one row, so it must carry
 // the title, picture, source, license and author by itself.
+// similar_items: 5 similar exhibits from the same museum, found at save time (see lib/similar.js).
 // What the browser does NOT send: user_id (database default = the signed-in user) and
 // user_email (a database trigger always sets it). RLS also checks that the hall is yours.
-export default function SaveToHall({ item }) {
+export default function SaveToHall({ item, searchHint = '' }) {
   const { user } = useAuth()
   const [halls, setHalls] = useState([])
   const [savedIn, setSavedIn] = useState([]) // hall ids that already hold this exhibit
@@ -51,8 +53,11 @@ export default function SaveToHall({ item }) {
 
   async function save(e) {
     e.preventDefault()
-    setSaving(true)
+    setSaving('similar')
     setMessage(null)
+    // Suggestions for the email; if the museum is slow or fails, we save without them.
+    const similar = similarText(await findSimilar(item, { hint: searchHint }), item.source)
+    setSaving('saving')
     const { error } = await supabase.from('museum_items').insert({
       collection_id: hallId,
       type: item.type || 'oddity',
@@ -64,6 +69,7 @@ export default function SaveToHall({ item }) {
       license: item.license || null,
       creator: item.creator || null,
       note: note.trim().slice(0, 500) || null,
+      similar_items: similar,
     })
     setSaving(false)
     const hall = halls.find((h) => h.id === hallId)
@@ -119,7 +125,7 @@ export default function SaveToHall({ item }) {
             </p>
           )}
           <button className="btn" type="submit" disabled={saving || !hallId || savedIn.includes(hallId)}>
-            {saving ? 'Saugoma…' : savedIn.includes(hallId) ? 'Jau išsaugota' : 'Išsaugoti'}
+            {saving === 'similar' ? 'Ieškoma panašių eksponatų…' : saving ? 'Saugoma…' : savedIn.includes(hallId) ? 'Jau išsaugota' : 'Išsaugoti'}
           </button>
         </>
       )}

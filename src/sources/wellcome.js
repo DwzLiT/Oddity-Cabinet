@@ -128,8 +128,9 @@ const pick = (list, value) => list.find((o) => o.value === value)
 
 // The whole result list for one search: without duplicates, works with a description first
 // (inside each group the API's best-match order stays). Cached small, for the whole tab.
-async function loadList(text, era, signal) {
-  const key = `${text}|${era?.value || ''}`
+// bySubject: works filed under exactly this subject (e.g. "Helminths") instead of a text search.
+async function loadList(text, era, signal, bySubject = false) {
+  const key = `${bySubject ? 'subject:' : ''}${text}|${era?.value || ''}`
   if (listMemory.has(key)) return listMemory.get(key)
   const cached = lists.read(key)
   if (cached) {
@@ -138,7 +139,8 @@ async function loadList(text, era, signal) {
   }
 
   const params = new URLSearchParams({
-    query: text,
+    // A comma separates several subjects in this filter, so a label with a comma goes in quotes.
+    [bySubject ? 'subjects.label' : 'query']: bySubject ? `"${text.replace(/"/g, '')}"` : text,
     pageSize: String(PAGE_SIZE),
     'items.locations.license': ALLOWED.join(','),
     'items.locations.locationType': 'iiif-image',
@@ -185,9 +187,11 @@ async function loadList(text, era, signal) {
 
 // Search Wellcome works with an allowed picture license.
 // filters: { era } (the only filter Wellcome can apply for us)
-export async function searchWellcome(query, { limit = 18, offset = 0, filters = {}, signal } = {}) {
-  const text = (query || '').trim().slice(0, 100) || WELLCOME_THEMES[0].q
-  const list = await loadList(text, pick(WELLCOME_ERAS, filters.era), signal)
+// subject (optional): works filed under this subject instead of a text search ("similar exhibits").
+export async function searchWellcome(query, { limit = 18, offset = 0, filters = {}, subject = '', signal } = {}) {
+  const bySubject = Boolean(subject)
+  const text = (bySubject ? subject : query || '').trim().slice(0, 100) || WELLCOME_THEMES[0].q
+  const list = await loadList(text, pick(WELLCOME_ERAS, filters.era), signal, bySubject)
   const total = list.items.length
   return {
     total,
