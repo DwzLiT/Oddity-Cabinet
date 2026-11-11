@@ -1,22 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
-  MET_DEPARTMENTS, MET_ERAS, MET_MEDIUMS, MET_PLACES, MET_THEMES, metBlockedUntil, resetMetBlock, searchMet,
+  MET_DEPARTMENTS, MET_ERAS, MET_MEDIUMS, MET_PLACES, MET_THEMES, metErrorText, searchMet,
 } from '../sources/met.js'
+import { useMetRetry } from '../lib/useMetRetry.js'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
 import Pagination from '../components/Pagination.jsx'
 
 const PAGE = 18
 const DEBOUNCE_MS = 400
-
-function errorText(kind, seconds) {
-  if (kind === 'offline') return 'Nėra interneto ryšio. Kai ryšys grįš, bandysime iš naujo patys.'
-  if (kind === 'blocked') {
-    return `Met muziejus laikinai riboja užklausas (per daug paspaudimų per trumpą laiką). `
-      + `Bandysime vėl po ${seconds} s.`
-  }
-  return 'Met muziejus šiuo metu neatsako. Pabandykite dar kartą po kelių akimirkų.'
-}
 const FILTER_KEYS = ['department', 'place', 'era', 'medium', 'highlight', 'onView']
 
 const SELECTS = [
@@ -42,7 +34,8 @@ export default function Oddities() {
   const listTop = useRef(null)
 
   const [errorKind, setErrorKind] = useState('') // blocked | offline | server
-  const [retryIn, setRetryIn] = useState(0) // seconds until the automatic retry
+  const retry = useCallback(() => setReloadKey((k) => k + 1), [])
+  const { retryIn, retryNow } = useMetRetry(status === 'error', errorKind, retry)
 
   const paramsKey = params.toString()
 
@@ -74,33 +67,6 @@ export default function Oddities() {
     // paramsKey covers query, page and filters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramsKey, reloadKey])
-
-  // Blocked by the Met: count down and try again by itself when the pause is over.
-  useEffect(() => {
-    if (status !== 'error' || errorKind !== 'blocked') return
-    const until = Math.max(metBlockedUntil(), Date.now() + 5000)
-    const tick = () => {
-      const left = Math.ceil((until - Date.now()) / 1000)
-      if (left <= 0) setReloadKey((k) => k + 1)
-      else setRetryIn(left)
-    }
-    tick()
-    const id = setInterval(tick, 1000)
-    return () => clearInterval(id)
-  }, [status, errorKind])
-
-  // Offline: try again as soon as the browser says the internet is back.
-  useEffect(() => {
-    if (status !== 'error' || errorKind !== 'offline') return
-    const back = () => setReloadKey((k) => k + 1)
-    window.addEventListener('online', back)
-    return () => window.removeEventListener('online', back)
-  }, [status, errorKind])
-
-  function retryNow() {
-    resetMetBlock()
-    setReloadKey((k) => k + 1)
-  }
 
   // Change some params; any change except the page itself sends you back to page 1.
   function update(changes, { keepPage = false } = {}) {
@@ -188,7 +154,7 @@ export default function Oddities() {
       </div>
 
       {status === 'loading' && <Loading text="Atrakinamos Met saugyklos…" />}
-      {status === 'error' && <ErrorState text={errorText(errorKind, retryIn)} onRetry={retryNow} />}
+      {status === 'error' && <ErrorState text={metErrorText(errorKind, retryIn)} onRetry={retryNow} />}
       {status === 'ready' && total === 0 && (
         <Empty title="Nieko neradome">
           <p>Pagal „{query}“{activeCount > 0 && ' su šiais filtrais'} nėra eksponatų su nuotrauka.
@@ -212,12 +178,18 @@ export default function Oddities() {
         <ul className="catalog">
           {items.map((item) => (
             <li key={item.external_id} className="card">
-              <div className="card-img">
-                <img src={item.image_url} alt={item.title} loading="lazy" />
-              </div>
+              {/* Image and title open the exhibit page; the catalog address goes along for "Atgal". */}
+              <Link to={`/eksponatas/met/${item.external_id}`} state={{ fromSearch: paramsKey ? `?${paramsKey}` : '' }}
+                className="card-img" tabIndex={-1} aria-hidden="true">
+                <img src={item.image_url} alt="" loading="lazy" />
+              </Link>
               <div className="card-body">
                 <span className="tag tag-oddity">Keistenybė</span>
-                <h3 className="card-title">{item.title}</h3>
+                <h3 className="card-title">
+                  <Link to={`/eksponatas/met/${item.external_id}`} state={{ fromSearch: paramsKey ? `?${paramsKey}` : '' }}>
+                    {item.title}
+                  </Link>
+                </h3>
                 <p className="card-meta">{[item.date, item.creator].filter(Boolean).join(' · ')}</p>
                 <p className="card-credit">
                   <a href={item.source_url} target="_blank" rel="noopener noreferrer">{item.sourceName}</a>

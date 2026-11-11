@@ -2,6 +2,8 @@
 // Docs: https://metmuseum.github.io/
 // Note: /v1/search was retired on 2026-10-01; search now lives at /v1.1/search (offset + limit).
 
+import { createSessionCache } from '../lib/sessionCache.js'
+
 const BASE = 'https://collectionapi.metmuseum.org/public/collection'
 const TIMEOUT_MS = 10000
 
@@ -82,7 +84,8 @@ export const MET_MEDIUMS = [
 const MAX_PARALLEL = 6
 const RETRY_DELAY_MS = 1500
 const BLOCK_PAUSE_MS = 60000
-const STORE_PREFIX = 'met:v1:'
+// Bump the version when the stored shape changes; older entries are removed automatically.
+const store = createSessionCache('met:v3:')
 const MISSING = { missing: true } // remembered 404, so removed objects aren't asked for again
 const memory = new Map()
 
@@ -99,31 +102,17 @@ let blockedUntil = 0
 export const metBlockedUntil = () => blockedUntil
 export function resetMetBlock() { blockedUntil = 0 }
 
-// sessionStorage can be full, disabled or throw in private mode: then we just skip it.
-function readStore(url) {
-  try {
-    const raw = sessionStorage.getItem(STORE_PREFIX + url)
-    return raw ? JSON.parse(raw) : undefined
-  } catch {
-    return undefined
-  }
-}
-function writeStore(url, data) {
-  try {
-    sessionStorage.setItem(STORE_PREFIX + url, JSON.stringify(data))
-  } catch {
-    // Probably full: drop our old entries (not other apps' data) and try once more.
-    try {
-      Object.keys(sessionStorage).filter((k) => k.startsWith(STORE_PREFIX)).forEach((k) => sessionStorage.removeItem(k))
-      sessionStorage.setItem(STORE_PREFIX + url, JSON.stringify(data))
-    } catch { /* give up quietly; memory cache still works */ }
-  }
-}
-
-// Keep only the fields we show, so many more objects fit into sessionStorage (~5 MB).
+// Keep only the fields we show (catalog card + exhibit page), so many more objects fit
+// into sessionStorage (~5 MB).
 const OBJECT_FIELDS = ['objectID', 'isPublicDomain', 'primaryImageSmall', 'primaryImage', 'title', 'objectName',
-  'artistDisplayName', 'culture', 'objectURL', 'objectDate', 'medium', 'department']
-const slim = (obj) => Object.fromEntries(OBJECT_FIELDS.map((k) => [k, obj[k]]))
+  'artistDisplayName', 'artistDisplayBio', 'culture', 'country', 'period', 'dynasty', 'objectURL', 'objectDate',
+  'medium', 'dimensions', 'department', 'classification', 'creditLine', 'accessionNumber', 'isHighlight',
+  'GalleryNumber', 'objectWikidata_URL']
+const slim = (obj) => ({
+  ...Object.fromEntries(OBJECT_FIELDS.map((k) => [k, obj[k]])),
+  additionalImages: (obj.additionalImages || []).slice(0, 4),
+  tags: (obj.tags || []).map((t) => t.term).filter(Boolean).slice(0, 8),
+})
 
 const sleep = (ms, signal) => new Promise((resolve, reject) => {
   const id = setTimeout(resolve, ms)
@@ -158,7 +147,7 @@ async function fetchOnce(url, signal) {
 // Fetch JSON with cache, timeout, one retry and the circuit breaker.
 // Stops at once when the caller aborts (e.g. the visitor picked another filter).
 async function getJson(url, signal, { isObject = false } = {}) {
-  let data = memory.get(url) ?? readStore(url)
+  let data = memory.get(url) ?? store.read(url)
   if (data === undefined) {
     if (Date.now() < blockedUntil) throw new MetError('blocked', 'Paused after Met refused requests')
     try {
@@ -177,7 +166,7 @@ async function getJson(url, signal, { isObject = false } = {}) {
       }
     }
     if (isObject && data !== MISSING) data = slim(data)
-    writeStore(url, data)
+    store.write(url, data)
   }
   memory.set(url, data)
   if (data.missing) throw new MetError('missing', 'Met API 404', 404)
@@ -220,6 +209,56 @@ export function toExhibit(obj) {
     department: obj.department || '',
     sourceName: 'The Metropolitan Museum of Art',
   }
+}
+
+// Full data for the exhibit page. Returns null when the object doesn't exist (404);
+// throws MetError when the Met is unreachable or blocking.
+export async function getMetObject(id, { signal } = {}) {
+  if (!/^\d{1,9}$/.test(String(id))) return null // only numeric IDs reach the API
+  try {
+    const obj = await getJson(`${BASE}/v1/objects/${id}`, signal, { isObject: true })
+    return {
+      ...toExhibit(obj),
+      isPublicDomain: Boolean(obj.isPublicDomain),
+      hasImage: Boolean(obj.primaryImageSmall || obj.primaryImage),
+      // Pictures: { small, large }. "web-large" is ~100 KB, "original" can be several MB,
+      // so we show the small one and link to the large one. Extra images are the same
+      // object from other sides, public domain like the main one.
+      pictures: [
+        { small: obj.primaryImageSmall || obj.primaryImage, large: obj.primaryImage || obj.primaryImageSmall },
+        ...(obj.isPublicDomain ? obj.additionalImages || [] : [])
+          .map((url) => ({ small: url.replace('/original/', '/web-large/'), large: url })),
+      ].filter((p) => p.small),
+      artist: obj.artistDisplayName || '',
+      objectName: obj.objectName || '',
+      artistBio: obj.artistDisplayBio || '',
+      culture: obj.culture || '',
+      country: obj.country || '',
+      period: [obj.period, obj.dynasty].filter(Boolean).join(', '),
+      dimensions: obj.dimensions || '',
+      classification: obj.classification || '',
+      creditLine: obj.creditLine || '',
+      accessionNumber: obj.accessionNumber || '',
+      gallery: obj.GalleryNumber || '',
+      isHighlight: Boolean(obj.isHighlight),
+      tags: obj.tags || [],
+      // e.g. "https://www.wikidata.org/wiki/Q116313203" -> "Q116313203" (used to find a Wikipedia article)
+      wikidataId: (obj.objectWikidata_URL || '').match(/\/(Q\d+)$/)?.[1] || '',
+    }
+  } catch (err) {
+    if (err.kind === 'missing') return null
+    throw err
+  }
+}
+
+// Text for the error state, shared by the catalog and the exhibit page.
+export function metErrorText(kind, seconds) {
+  if (kind === 'offline') return 'Nėra interneto ryšio. Kai ryšys grįš, bandysime iš naujo patys.'
+  if (kind === 'blocked') {
+    return 'Met muziejus laikinai riboja užklausas (per daug paspaudimų per trumpą laiką). '
+      + `Bandysime vėl po ${seconds} s.`
+  }
+  return 'Met muziejus šiuo metu neatsako. Pabandykite dar kartą po kelių akimirkų.'
 }
 
 // The Met often has several objects from one set (e.g. two "Mermaid, first half 16th century")
