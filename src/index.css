@@ -303,3 +303,11 @@ h1 {
   padding: 1.5rem clamp(1rem, 4vw, 3rem); border-top: 1px solid var(--line);
   color: var(--ink-muted); font-size: 0.85rem;
 }
+
+/* Makabriški muziejai */
+.notice-inline {
+  max-width: 70ch; margin: 0 0 1.5rem; padding: 0.6rem 0.9rem; font-size: 0.9rem; color: var(--ink-muted);
+  border-left: 3px solid var(--brass-dim); background: var(--bg-raised);
+}
+.card-noimg { display: grid; place-items: center; height: 100%; color: var(--brass-dim); font-size: 0.85rem; }
+.museum-wiki { max-width: 75ch; margin-bottom: 2rem; }

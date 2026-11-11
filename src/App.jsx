@@ -7,6 +7,8 @@ import Illusions from './pages/Illusions.jsx'
 import Oddities from './pages/Oddities.jsx'
 import MyMuseum from './pages/MyMuseum.jsx'
 import Exhibit from './pages/Exhibit.jsx'
+import Museums from './pages/Museums.jsx'
+import MuseumPage from './pages/MuseumPage.jsx'
 import Login from './pages/Login.jsx'
 import NotFound from './pages/NotFound.jsx'
 
@@ -14,6 +16,7 @@ const links = [
   { to: '/', label: 'Atrasti', end: true },
   { to: '/iliuzijos', label: 'Iliuzijos' },
   { to: '/keistenybes', label: 'Keistenybės' },
+  { to: '/muziejai', label: 'Muziejai' },
   { to: '/mano-muziejus', label: 'Mano muziejus' },
 ]
 
@@ -51,6 +54,8 @@ export default function App() {
           <Route path="/iliuzijos" element={<Illusions />} />
           <Route path="/keistenybes" element={<Oddities />} />
           <Route path="/eksponatas/:source/:id" element={<Exhibit />} />
+          <Route path="/muziejai" element={<Museums />} />
+          <Route path="/muziejai/:id" element={<MuseumPage />} />
           <Route path="/mano-muziejus" element={<RequireAuth><MyMuseum /></RequireAuth>} />
           <Route path="/prisijungti" element={<Login />} />
           <Route path="*" element={<NotFound />} />

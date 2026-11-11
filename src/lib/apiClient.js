@@ -22,7 +22,8 @@ function classify(name, err) {
   return new SourceError('server', err.message || `${name} unreachable`)
 }
 
-export function createApiClient(name, { cachePrefix, timeoutMs = 15000 }) {
+// headers: extra request headers (Wikimedia asks apps to name themselves in Api-User-Agent).
+export function createApiClient(name, { cachePrefix, timeoutMs = 15000, headers }) {
   const store = createSessionCache(cachePrefix)
   const memory = new Map()
 
@@ -39,6 +40,7 @@ export function createApiClient(name, { cachePrefix, timeoutMs = 15000 }) {
     try {
       res = await fetch(url, {
         referrerPolicy: 'no-referrer',
+        headers,
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       })
     } catch (err) {

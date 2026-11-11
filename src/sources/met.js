@@ -222,6 +222,7 @@ export function toExhibit(obj) {
     date: obj.objectDate || '',
     medium: obj.medium || '',
     department: obj.department || '',
+    isHighlight: Boolean(obj.isHighlight),
     sourceName: 'The Metropolitan Museum of Art',
   }
 }
@@ -294,11 +295,19 @@ function dedupe(items) {
 // Only known option values reach the API, so a hand-edited page address can't inject odd parameters.
 const pick = (list, value) => list.find((o) => o.value === value)
 
+// The Met's own highlights ("isHighlight": works its curators picked as the most important)
+// come first, so the first pages are interesting instead of a random-looking order.
+// The highlight list is only IDs and small (e.g. 89 for "mask"), so one request gets all of it.
+// Pages after it come from the normal search with those IDs left out, so nothing repeats:
+//   page window = [highlights…][normal search, minus highlights…]
+// The normal search windows follow each other without gaps, so nothing is lost either.
+const MAX_HIGHLIGHTS = 500
+
 // Search the Met and return only public-domain objects that have an image.
 // Some IDs from search return 404 on /objects; those are skipped instead of failing the page.
 // filters: { department, place, era, medium, highlight, onView } (all optional)
 export async function searchMet(query, { limit = 18, offset = 0, filters = {}, signal } = {}) {
-  const params = new URLSearchParams({ q: query, hasImages: 'true', limit: String(limit), offset: String(offset) })
+  const params = new URLSearchParams({ q: query, hasImages: 'true' })
 
   const dept = pick(MET_DEPARTMENTS, filters.department)
   const place = pick(MET_PLACES, filters.place)
@@ -314,8 +323,40 @@ export async function searchMet(query, { limit = 18, offset = 0, filters = {}, s
   if (filters.highlight) params.set('isHighlight', 'true')
   if (filters.onView) params.set('isOnView', 'true')
 
-  const found = await getJson(`${BASE}/v1.1/search?${params}`, signal)
-  const ids = found.objectIDs || []
+  const searchIds = async (extra) => {
+    const p = new URLSearchParams(params)
+    for (const [k, v] of Object.entries(extra)) p.set(k, String(v))
+    return getJson(`${BASE}/v1.1/search?${p}`, signal)
+  }
+
+  let ids
+  let total
+  let pageTotal
+  if (filters.highlight) {
+    // Only highlights were asked for: the API already gives exactly those.
+    const found = await searchIds({ limit, offset })
+    ids = found.objectIDs || []
+    total = found.total || 0
+    pageTotal = total
+  } else {
+    const top = (await searchIds({ isHighlight: 'true', limit: MAX_HIGHLIGHTS, offset: 0 })).objectIDs || []
+    const fromTop = top.slice(offset, offset + limit)
+    const need = limit - fromTop.length
+    let rest = []
+    if (need > 0) {
+      const found = await searchIds({ limit: need, offset: Math.max(0, offset - top.length) })
+      total = found.total || 0
+      const topSet = new Set(top)
+      rest = (found.objectIDs || []).filter((id) => !topSet.has(id))
+    } else {
+      // The page is all highlights: ask only for the normal total (one ID; cached afterwards).
+      total = (await searchIds({ limit: 1, offset: 0 })).total || 0
+    }
+    ids = [...fromTop, ...rest]
+    // The pages walk the highlights AND the whole normal list (where highlights are skipped),
+    // so there are a few more page slots than real objects; the last pages are a bit shorter.
+    pageTotal = total + top.length
+  }
 
   const results = await mapLimited(ids, MAX_PARALLEL,
     (id) => getJson(`${BASE}/v1/objects/${id}`, signal, { isObject: true }))
@@ -339,5 +380,5 @@ export async function searchMet(query, { limit = 18, offset = 0, filters = {}, s
       .map(toExhibit),
   )
 
-  return { total: found.total || 0, items, hasMore: offset + ids.length < (found.total || 0) }
+  return { total, pageTotal, items, hasMore: offset + limit < pageTotal }
 }

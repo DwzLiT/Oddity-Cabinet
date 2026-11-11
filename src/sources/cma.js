@@ -93,9 +93,10 @@ function classify(err) {
 // Fetch JSON with cache and timeout. Stops at once when the caller aborts.
 // No Referer, so the museum doesn't learn which of our pages the visitor is on (more private;
 // it also avoided a firewall block at another museum).
-async function getJson(url, signal) {
+// persist: false = keep the answer in memory only (big raw answers we shrink and cache ourselves).
+async function getJson(url, signal, { persist = true } = {}) {
   if (memory.has(url)) return memory.get(url)
-  const cached = store.read(url)
+  const cached = persist ? store.read(url) : undefined
   if (cached !== undefined) {
     memory.set(url, cached)
     return cached
@@ -113,14 +114,18 @@ async function getJson(url, signal) {
   }
   if (!res.ok) throw classify({ status: res.status })
   const data = await res.json()
-  memory.set(url, data)
-  store.write(url, data)
+  if (persist) {
+    memory.set(url, data)
+    store.write(url, data)
+  }
   return data
 }
 
 // Only the fields a catalog card needs, so answers (and the cache) stay small.
 const CARD_FIELDS = ['id', 'accession_number', 'title', 'creation_date', 'creators', 'culture', 'technique', 'department', 'type',
-  'images', 'url', 'share_license_status']
+  'images', 'url', 'share_license_status', 'is_highlight']
+// Extra fields used only to rank the first results by how interesting they are (see rankPool).
+const RANK_FIELDS = ['did_you_know', 'description', 'exhibitions', 'citations']
 
 const firstCreator = (obj) => obj.creators?.[0]?.description || ''
 const firstCulture = (obj) => obj.culture?.[0] || ''
@@ -142,12 +147,57 @@ export function toExhibit(obj) {
     date: obj.creation_date || '',
     medium: obj.technique || '',
     department: obj.department || '',
+    isHighlight: Boolean(obj.is_highlight),
     sourceName: 'The Cleveland Museum of Art',
   }
 }
 
 // Only known option values reach the API, so a hand-edited page address can't inject odd parameters.
 const pick = (list, value) => list.find((o) => o.value === value)
+
+// "Interesting first": CMA has few highlights (0–12 per theme), so we rank the 108 best-matching
+// works (6 catalog pages) by signs that people found them worth showing:
+//   highlight +10, each exhibition it was shown in +1 (max 10), each book or article that cites it
+//   +0.5 (max 5), a "did you know" fact +3, a curator description +2.
+// Ties keep CMA's own best-match order. After those 108, the normal CMA order continues.
+// This costs one bigger request (~200 kB, cached small); if it fails, the page loads unranked.
+const POOL = 108
+const pools = createSessionCache('cma-pool:v1:')
+const poolMemory = new Map()
+
+const count = (x) => (Array.isArray(x) ? x.length : 0)
+function interest(obj) {
+  const shows = count(obj.exhibitions?.current) + count(obj.exhibitions?.legacy) + count(obj.exhibitions)
+  return (obj.is_highlight ? 10 : 0) + Math.min(shows, 10) + Math.min(count(obj.citations), 10) * 0.5
+    + (obj.did_you_know ? 3 : 0) + (obj.description ? 2 : 0)
+}
+
+async function rankPool(params, signal) {
+  // The same pool for every page of one search (page size and position are not part of the key).
+  const p = new URLSearchParams(params)
+  p.set('limit', String(POOL))
+  p.set('skip', '0')
+  p.set('fields', [...CARD_FIELDS, ...RANK_FIELDS].join(','))
+  const key = p.toString()
+  if (poolMemory.has(key)) return poolMemory.get(key)
+  const cached = pools.read(key)
+  if (cached) {
+    poolMemory.set(key, cached)
+    return cached
+  }
+  const found = await getJson(`${BASE}?${p}`, signal, { persist: false })
+  const raw = found.data || []
+  const items = raw
+    .map((obj, i) => ({ obj, i, score: interest(obj) }))
+    .filter(({ obj }) => obj.share_license_status === 'CC0' && obj.images?.web?.url)
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map(({ obj }) => toExhibit(obj))
+  // rawCount: how many API positions the pool covers (the normal order continues after them).
+  const pool = { total: found.info?.total || 0, items, rawCount: raw.length }
+  poolMemory.set(key, pool)
+  pools.write(key, pool)
+  return pool
+}
 
 // Search CMA and return CC0 works that have an image.
 // filters: { department, place, era, medium, highlight, onView } (all optional)
@@ -177,6 +227,31 @@ export async function searchCma(query, { limit = 18, offset = 0, filters = {}, s
 
   const q = words.filter(Boolean).join(' ')
   if (q) params.set('q', q)
+
+  // The ranked first pages; after them (or if ranking failed) the normal CMA order.
+  let pool = null
+  try {
+    pool = await rankPool(params, signal)
+  } catch (err) {
+    if (signal?.aborted) throw err
+    console.warn('CMA ranking skipped:', err)
+  }
+  if (pool) {
+    const fromPool = pool.items.slice(offset, offset + limit)
+    const need = limit - fromPool.length
+    const rawStart = pool.rawCount + Math.max(0, offset - pool.items.length)
+    let rest = []
+    if (need > 0 && rawStart < pool.total) {
+      const p = new URLSearchParams(params)
+      p.set('limit', String(need))
+      p.set('skip', String(rawStart))
+      const more = await getJson(`${BASE}?${p}`, signal)
+      rest = (more.data || []).filter((o) => o.share_license_status === 'CC0' && o.images?.web?.url).map(toExhibit)
+    }
+    // Pool items may be a few fewer than the API positions they cover (a work without a picture).
+    const pageTotal = pool.total - (pool.rawCount - pool.items.length)
+    return { total: pool.total, pageTotal, items: [...fromPool, ...rest], hasMore: offset + limit < pageTotal }
+  }
 
   const found = await getJson(`${BASE}?${params}`, signal)
   const total = found.info?.total || 0

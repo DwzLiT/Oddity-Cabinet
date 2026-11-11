@@ -101,6 +101,8 @@ export default function Oddities() {
   const [draft, setDraft] = useState('')
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)
+  // Page slots can be a few more than real results (Met: highlights first, then the rest).
+  const [pageTotal, setPageTotal] = useState(0)
   const [note, setNote] = useState('') // e.g. Wellcome: "duplicates left out, with description first"
   // Set when the Met failed and we show CMA instead: { kind } of the Met error.
   const [fallback, setFallback] = useState(null)
@@ -147,6 +149,7 @@ export default function Oddities() {
         .then((res) => {
           setItems(res.items)
           setTotal(res.total)
+          setPageTotal(res.pageTotal ?? res.total)
           setNote(res.note || '')
           setFallback(res.fallback)
           setStatus('ready')
@@ -203,7 +206,7 @@ export default function Oddities() {
     update(Object.fromEntries(FILTER_KEYS.map((k) => [k, ''])))
   }
 
-  const pages = Math.max(1, Math.ceil(total / PAGE))
+  const pages = Math.max(1, Math.ceil(pageTotal / PAGE))
   const fromSearch = paramsKey ? `?${paramsKey}` : ''
   // Show the theme's Lithuanian name ("Įvairūs") instead of the English search word.
   const themeLabel = source.themes.find((t) => t.q === query)?.label
@@ -318,6 +321,7 @@ export default function Oddities() {
               </Link>
               <div className="card-body">
                 <span className="tag tag-oddity">Keistenybė</span>
+                {item.isHighlight && <span className="tag tag-desc">Šedevras</span>}
                 {item.hasDescription && <span className="tag tag-desc">Su aprašymu</span>}
                 <h3 className="card-title">
                   <Link to={`/eksponatas/${item.source}/${item.external_id}`} state={{ fromSearch }}>
