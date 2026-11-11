@@ -55,7 +55,8 @@ export default function Exhibit() {
           </div>
 
           <div className="exhibit-info">
-            <ExhibitInfo item={item} description={description} />
+            <ExhibitInfo item={item} description={description}
+              searchHint={new URLSearchParams(location.state?.fromSearch || '').get('q') || ''} />
           </div>
         </article>
       )}

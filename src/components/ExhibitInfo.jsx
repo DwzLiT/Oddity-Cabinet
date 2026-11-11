@@ -6,7 +6,8 @@ const CC0_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
 // Everything we know about the exhibit: description, facts, sources and licenses.
 // Shown on the exhibit page and in the catalog's photo viewer (inViewer: h2, not h1).
 // picture: the picture shown in the viewer, for the "open the original" link.
-export default function ExhibitInfo({ item, description, inViewer = false, picture = null }) {
+// searchHint: the catalog search the visitor came from, for "similar exhibits" (optional).
+export default function ExhibitInfo({ item, description, inViewer = false, picture = null, searchHint = '' }) {
   const Heading = inViewer ? 'h2' : 'h1'
   return (
     <>
@@ -44,7 +45,7 @@ export default function ExhibitInfo({ item, description, inViewer = false, pictu
       )}
 
       {/* key: a new exhibit in the viewer starts with an empty form */}
-      <SaveToHall key={`${item.source}:${item.external_id}`} item={item} />
+      <SaveToHall key={`${item.source}:${item.external_id}`} item={item} searchHint={searchHint} />
 
       <div className="credit-box">
         <p className="credit-title">Šaltinis ir licencija</p>

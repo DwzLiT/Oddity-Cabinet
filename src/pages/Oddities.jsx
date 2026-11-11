@@ -355,7 +355,7 @@ export default function Oddities() {
         </ul>
       )}
       {status === 'ready' && items.length > 0 && (
-        <CatalogViewer cards={items} index={viewing} onClose={closeViewer} onIndex={setViewing} />
+        <CatalogViewer cards={items} index={viewing} onClose={closeViewer} onIndex={setViewing} searchHint={query} />
       )}
 
       {status !== 'error' && pages > 1 && (
