@@ -18,7 +18,8 @@ export default function Exhibit() {
   const { source, id } = useParams()
   const location = useLocation()
   // The catalog passes its own address (filters + page), so "Atgal" returns to the same spot.
-  const back = BACK[source] || { to: '/', label: 'Į pradžią' }
+  // Another page can say where "Atgal" goes (e.g. "Atrasti": state.back = { to, label }).
+  const back = location.state?.back || BACK[source] || { to: '/', label: 'Į pradžią' }
   const backTo = back.to + (location.state?.fromSearch ?? back.search ?? '')
 
   const { item, status, errorKind, retryIn, retryNow, description, canShow } = useExhibit(source, id)

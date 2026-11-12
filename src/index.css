@@ -298,6 +298,38 @@ button.nav-login { background: none; font: inherit; cursor: pointer; }
   font: inherit; padding: 0.6rem 0.7rem; border-radius: 8px;
 }
 .form select:focus { outline: 2px solid var(--brass-dim); border-color: var(--brass); }
+/* "Atrasti": daily discovery + random exhibit */
+.explore-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.5rem; margin-top: 2rem; align-items: start; }
+@media (max-width: 860px) { .explore-grid { grid-template-columns: 1fr; } }
+.daily, .random-box {
+  border: 1px solid var(--line); border-radius: 12px; background: var(--bg-raised); padding: 1.2rem;
+}
+.daily { border-color: var(--brass-dim); }
+.daily-kicker { margin: 0 0 0.8rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--brass); }
+.daily-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 1.2rem; }
+@media (max-width: 600px) { .daily-body { grid-template-columns: 1fr; } }
+.daily-img {
+  display: block; width: 100%; padding: 0; border: 0; cursor: zoom-in;
+  background: #0d0b08; border-radius: 8px; overflow: hidden; aspect-ratio: 1;
+}
+.daily-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.daily-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.daily-back { font-size: 0.85rem; color: var(--ink-muted); margin-bottom: 0.8rem; }
+.daily-back:hover { color: var(--brass); }
+/* A random illusion inside the main card: drawing above, explanation below. */
+.random-illusion .ill-layout { grid-template-columns: 1fr; gap: 1.2rem; }
+.random-illusion .daily-title { margin-top: 0.4rem; }
+.random-illusion .lead { font-size: 1rem; }
+.daily-text { display: grid; gap: 0.6rem; align-content: start; }
+.daily-text .btn { justify-self: start; }
+.daily-title { margin: 0; font-family: var(--font-display); font-size: 1.7rem; line-height: 1.15; }
+.daily-title a { color: var(--ink); text-decoration: none; }
+.daily-title a:hover { color: var(--brass); }
+.daily-fact { margin: 0; padding: 0.7rem 0.9rem; border-left: 2px solid var(--brass-dim); background: var(--bg); line-height: 1.6; }
+.random-box { display: grid; gap: 0.9rem; }
+.random-box p, .random-box h2 { margin: 0; }
+.random-btn { justify-self: start; }
+
 /* "Retumo įvertinimas" (Rarity Rating) */
 .rating-box { display: grid; }
 .rating-avg { color: var(--ink-muted); }
@@ -364,6 +396,11 @@ h1 {
   border: 0; background: transparent; color: var(--ink); box-sizing: border-box;
 }
 .lightbox::backdrop { background: rgba(8, 6, 4, 0.92); }
+/* While the viewer is open the page behind it must not scroll (the mouse wheel over the picture
+   used to scroll the page). The gutter keeps the page from jumping when its scrollbar hides. */
+html { scrollbar-gutter: stable; }
+html:has(dialog.lightbox[open]) { overflow: hidden; }
+.lightbox-inner, .lightbox-info { overscroll-behavior: contain; }
 .lightbox-inner {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 1.5rem;
   max-width: 1300px; height: 100%; margin: 0 auto; padding: 1.2rem; box-sizing: border-box;

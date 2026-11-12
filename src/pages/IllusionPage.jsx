@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { categoryLabel, findIllusion } from '../illusions/list.js'
 import { ILLUSION_VIEWS } from '../illusions/index.js'
 import { loadCommonsFiles } from '../sources/museums.js'
@@ -10,6 +10,9 @@ import RarityRating from '../components/RarityRating.jsx'
 // One interactive illusion: the drawing, the task, why it works, the classic picture and saving.
 export default function IllusionPage() {
   const { id } = useParams()
+  // "Atrasti" opens random illusions with state.back, so "Atgal" returns there.
+  const location = useLocation()
+  const back = location.state?.back || { to: '/iliuzijos', label: 'Atgal į iliuzijas' }
   const illusion = findIllusion(id)
   const View = illusion ? ILLUSION_VIEWS[illusion.id] : null
 
@@ -63,7 +66,7 @@ export default function IllusionPage() {
 
   return (
     <section>
-      <Link to="/iliuzijos" className="back-link">← Atgal į iliuzijas</Link>
+      <Link to={back.to} className="back-link">← {back.label}</Link>
       <p className="eyebrow">{categoryLabel(illusion.category)}{illusion.lt ? ' · Lietuvos motyvai' : ''}</p>
       <h1>{illusion.title}</h1>
       <p className="lead">{illusion.task}</p>

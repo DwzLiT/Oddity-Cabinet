@@ -9,6 +9,7 @@
 // answers cached for the whole tab.
 
 import { createApiClient } from '../lib/apiClient.js'
+import { htmlToParagraphs } from '../lib/htmlText.js'
 
 const BASE = 'https://api.inaturalist.org/v1'
 const getJson = createApiClient('iNaturalist API', { cachePrefix: 'inat:v1:', timeoutMs: 15000 })
@@ -109,6 +110,27 @@ export async function searchInat(query, { limit = 18, offset = 0, taxonId = null
   const total = Math.min(found.total_results || 0, MAX_RESULTS)
   const items = (found.results || []).filter((o) => allowedPhotos(o).length > 0).map(toExhibit)
   return { total, items, hasMore: offset + limit < total }
+}
+
+// "Ar žinojai?" candidates: the theme's most liked observations, each with the Wikipedia summary
+// of the theme's taxon (iNaturalist includes it in /taxa; the text is Wikipedia's, CC BY-SA).
+// The summary is about the species (or genus), so it is always about the exhibit itself.
+export async function loadInatDescribed(theme, { signal } = {}) {
+  if (!/^[\d,]{1,60}$/.test(theme.ids)) return []
+  const taxa = await getJson(`${BASE}/taxa/${theme.ids}?locale=en`, signal)
+  // A theme can hold several taxa (e.g. two "devil's fingers" fungi). The photos are searched
+  // for the same taxon as the text, so a photo never gets another species' description.
+  const withText = (taxa.results || []).filter((t) => t.wikipedia_summary && wikipediaTitle(t.wikipedia_url))
+  const taxon = withText[Math.floor(Math.random() * withText.length)]
+  if (!taxon) return []
+  const article = wikipediaTitle(taxon.wikipedia_url)
+  const textCredit = {
+    name: `Wikipedia, „${article}“`, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(article.replace(/ /g, '_'))}`,
+    license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/deed.lt',
+  }
+  const paragraphs = htmlToParagraphs(taxon.wikipedia_summary)
+  const found = await searchInat('', { limit: 30, offset: 0, taxonId: taxon.id, signal })
+  return found.items.map((item) => ({ item, paragraphs, textCredit, checkTitle: false }))
 }
 
 // "https://en.wikipedia.org/wiki/Star-nosed_mole" -> "Star-nosed mole" (English Wikipedia only).

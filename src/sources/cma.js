@@ -327,6 +327,25 @@ export async function getCmaObject(accession, { signal } = {}) {
   }
 }
 
+// "Ar žinojai?" candidates: the first 100 works of a theme with their curator description
+// (plain-text paragraphs). lib/discovery.js picks one whose text is about the work itself.
+// The curator texts are CC0 like everything else from CMA.
+export async function loadCmaDescribed(theme, { signal } = {}) {
+  const params = new URLSearchParams({
+    has_image: '1', cc0: '1', limit: '100', skip: '0', fields: [...CARD_FIELDS, ...DESC_FIELDS].join(','),
+  })
+  if (theme.type) params.set('type', theme.type)
+  else params.set('q', theme.q)
+  const found = await getJson(`${BASE}?${params}`, signal, { persist: false })
+  return (found.data || [])
+    .filter((o) => o.share_license_status === 'CC0' && o.images?.web?.url)
+    .map((o) => ({
+      item: toExhibit(o),
+      paragraphs: htmlToParagraphs(o.description || o.wall_description),
+      textCredit: { name: 'The Cleveland Museum of Art', url: o.url, license: 'CC0', licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/' },
+    }))
+}
+
 export function cmaErrorText(kind) {
   if (kind === 'offline') return 'Nėra interneto ryšio. Kai ryšys grįš, bandysime iš naujo patys.'
   if (kind === 'blocked') return 'Klivlando meno muziejus laikinai riboja užklausas. Pabandykite po minutės.'

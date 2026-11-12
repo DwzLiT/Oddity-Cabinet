@@ -205,6 +205,37 @@ export async function searchWellcome(query, { limit = 18, offset = 0, filters = 
   }
 }
 
+// "Ar žinojai?" candidates: up to 100 works of a theme that have an allowed picture, with their
+// description as plain-text paragraphs. Wellcome's catalogue data (the descriptions) is CC0.
+// Duplicate titles are dropped (one album gives many works with the same text).
+export async function loadWellcomeDescribed(theme, { signal } = {}) {
+  const params = new URLSearchParams({
+    query: theme.q,
+    pageSize: String(PAGE_SIZE),
+    'items.locations.license': ALLOWED.join(','),
+    'items.locations.locationType': 'iiif-image',
+    include: 'contributors,production',
+  })
+  const found = await getJson(`${BASE}/works?${params}`, signal, { persist: false })
+  const seen = new Set()
+  const out = []
+  for (const work of found.results || []) {
+    if (!allowedThumbnail(work) || !hasRealDescription(work)) continue
+    const key = titleKey(cleanTitle(work))
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({
+      item: toExhibit(work),
+      paragraphs: htmlToParagraphs(work.description),
+      textCredit: {
+        name: 'Wellcome Collection', url: `https://wellcomecollection.org/works/${encodeURIComponent(work.id)}`,
+        license: 'CC0', licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+      },
+    })
+  }
+  return out
+}
+
 // Full data for the exhibit page, by Wellcome work id (e.g. "txe7w3sc").
 // Returns null when the work doesn't exist.
 export async function getWellcomeObject(workId, { signal } = {}) {
