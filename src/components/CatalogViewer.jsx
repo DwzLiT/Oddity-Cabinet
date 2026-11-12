@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Lightbox from './Lightbox.jsx'
+import FallbackImg from './FallbackImg.jsx'
 import ExhibitInfo, { CannotShow, Thumbs } from './ExhibitInfo.jsx'
 import { Empty, ErrorState, Loading } from './Status.jsx'
 import { exhibitErrorText, useExhibit } from '../lib/useExhibit.js'
@@ -27,9 +28,10 @@ export default function CatalogViewer({ cards, index, onClose, onIndex, searchHi
     <Lightbox items={items} index={index} onClose={onClose} onIndex={onIndex}
       label="Eksponatas" prevText="← Ankstesnis" nextText="Kitas →"
       renderMedia={(it) => (
-        // While the exhibit loads, the catalog picture is shown (already loaded, so it appears at once).
-        <img key={picture ? picture.small : it.id} src={picture ? picture.view || picture.small : it.thumb}
-          alt={item?.alt || it.title} referrerPolicy="no-referrer" />
+        // The catalog picture (already loaded) is shown at once and while the exhibit loads; the
+        // bigger file replaces it when it arrives. Extra views have no catalog picture to fall back on.
+        <FallbackImg alt={item?.alt || it.title}
+          srcs={picture ? [picture.view, picture.small, shown === 0 ? it.thumb : null] : [it.thumb]} />
       )}
       renderBelow={() => (
         <Thumbs pictures={pictures} shown={shown} onShow={(i) => setShownFor({ key, index: i })} />

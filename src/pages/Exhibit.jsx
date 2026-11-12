@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { exhibitErrorText, useExhibit } from '../lib/useExhibit.js'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
 import ExhibitInfo, { CannotShow, Thumbs } from '../components/ExhibitInfo.jsx'
+import FallbackImg from '../components/FallbackImg.jsx'
 
 // The exhibit's own page, for direct links (the catalog itself opens exhibits in its photo viewer).
 // `search` is used when the visitor opened the link directly (not from the catalog).
@@ -48,7 +49,7 @@ export default function Exhibit() {
           <div className="exhibit-media">
             <a href={big.large} target="_blank" rel="noopener noreferrer" className="exhibit-main"
               title="Atidaryti didelę nuotrauką naujame skirtuke">
-              <img src={big.small} alt={item.alt || item.title} referrerPolicy="no-referrer" />
+              <FallbackImg srcs={[big.small, shown === 0 ? item.image_url : null]} alt={item.alt || item.title} />
             </a>
             <Thumbs pictures={pictures} shown={shown} onShow={(i) => setShownFor({ key, index: i })} />
             <p className="media-note">Paspauskite nuotrauką, kad atidarytumėte didelę versiją.</p>

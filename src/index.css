@@ -245,6 +245,12 @@ button.nav-login { background: none; font: inherit; cursor: pointer; }
 }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb.active { border-color: var(--brass); outline: 1px solid var(--brass); }
+/* Shown by FallbackImg while a picture loads or when the museum server does not deliver it. */
+.img-note {
+  display: flex; align-items: center; justify-content: center; min-height: 12rem; padding: 1rem;
+  text-align: center; font-size: 0.9rem; color: var(--ink-muted);
+}
+.lightbox-media .img-note { position: absolute; inset: 0; min-height: 0; }
 .media-note { margin: 0.5rem 0 0; font-size: 0.78rem; color: var(--ink-muted); }
 
 .exhibit-info .tag { margin-right: 0.6rem; }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Empty } from './Status.jsx'
 import SaveToHall from './SaveToHall.jsx'
 
@@ -158,18 +159,22 @@ function Fact({ label, value }) {
 }
 
 // Small pictures under the big one; a click makes that picture big.
+// A preview whose file the museum server does not deliver is hidden (it would be an empty box),
+// except the one being shown, so the visitor still sees which picture is selected.
 export function Thumbs({ pictures, shown, onShow }) {
+  const [broken, setBroken] = useState(() => new Set())
   if (pictures.length < 2) return null
   return (
     <ul className="thumbs" aria-label="Kitos nuotraukos">
-      {pictures.map((pic, i) => (
+      {pictures.map((pic, i) => (broken.has(pic.small) && i !== shown ? null : (
         <li key={pic.small}>
           <button type="button" className={`thumb${i === shown ? ' active' : ''}`}
             aria-label={`Nuotrauka ${i + 1}`} aria-pressed={i === shown} onClick={() => onShow(i)}>
-            <img src={pic.small} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            <img src={pic.small} alt="" loading="lazy" referrerPolicy="no-referrer"
+              onError={() => setBroken((b) => new Set(b).add(pic.small))} />
           </button>
         </li>
-      ))}
+      )))}
     </ul>
   )
 }

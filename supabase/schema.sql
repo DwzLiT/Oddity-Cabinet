@@ -33,6 +33,7 @@ create table public.museum_items (
   creator       text,
   note          text check (char_length(note) <= 500),
   similar_items text check (char_length(similar_items) <= 2000),
+  first_save_today boolean not null default false, -- set by trigger; Zapier emails only when true
   created_at    timestamptz not null default now(),
   unique (collection_id, source, external_id)
 );
@@ -54,6 +55,29 @@ $$;
 create trigger museum_items_force_owner_email
   before insert or update on public.museum_items
   for each row execute function public.museum_items_force_owner_email();
+
+-- At most one email per user per day: only the user's first save today
+-- (Europe/Vilnius date) gets first_save_today = true; the Zapier Filter checks it.
+create function public.museum_items_mark_first_save_today()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.first_save_today := not exists (
+    select 1
+    from public.museum_items m
+    where m.user_id = new.user_id
+      and (m.created_at at time zone 'Europe/Vilnius')::date
+          = (now() at time zone 'Europe/Vilnius')::date
+  );
+  return new;
+end;
+$$;
+
+create trigger museum_items_mark_first_save_today
+  before insert on public.museum_items
+  for each row execute function public.museum_items_mark_first_save_today();
 
 create index museum_items_collection_idx on public.museum_items (collection_id);
 create index museum_items_user_idx on public.museum_items (user_id);
