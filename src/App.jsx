@@ -15,8 +15,8 @@ import NotFound from './pages/NotFound.jsx'
 
 const links = [
   { to: '/', label: 'Atrasti', end: true },
-  { to: '/iliuzijos', label: 'Iliuzijos' },
   { to: '/keistenybes', label: 'Keistenybės' },
+  { to: '/iliuzijos', label: 'Iliuzijos' },
   { to: '/muziejai', label: 'Muziejai' },
   { to: '/mano-muziejus', label: 'Mano muziejus' },
 ]

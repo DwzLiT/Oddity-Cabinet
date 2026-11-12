@@ -4,7 +4,7 @@ import { CATEGORIES, ILLUSIONS, categoryLabel } from '../illusions/list.js'
 import { loadCommonsFiles } from '../sources/museums.js'
 import { Empty } from '../components/Status.jsx'
 
-// Salė II "Patikrink savo akis": the list of interactive illusions.
+// Salė III "Patikrink savo akis": the list of interactive illusions.
 // The illusions are ours (drawn in code), so the list itself never fails to load. Only the classic
 // pictures on the cards come from Wikimedia Commons; without them the cards still work.
 const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -48,7 +48,7 @@ export default function Illusions() {
 
   return (
     <section>
-      <p className="eyebrow">Salė II</p>
+      <p className="eyebrow">Salė III</p>
       <h1>Patikrink savo akis</h1>
       <p className="lead">
         Interaktyvios optinės iliuzijos, dalis jų – su Lietuvos motyvais. Kiekvieną gali pakeisti pats, o mygtukas „Rodyti tiesą“ parodo,

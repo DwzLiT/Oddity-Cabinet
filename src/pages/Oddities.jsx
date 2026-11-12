@@ -227,7 +227,7 @@ export default function Oddities() {
 
   return (
     <section>
-      <p className="eyebrow">Salė III</p>
+      <p className="eyebrow">Salė II</p>
       <h1>Keistenybės</h1>
       <p className="lead">
         Tikros keistenybės iš {SOURCES[shownKey].name} archyvo. {SOURCES[shownKey].lead}

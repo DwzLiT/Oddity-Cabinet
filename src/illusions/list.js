@@ -1,4 +1,4 @@
-// "Patikrink savo akis": the optical illusions of Salė II.
+// "Patikrink savo akis": the optical illusions of Salė III.
 // Data only (no components), so lib/similar.js can import it without loading the drawings.
 // The interactive versions are drawn by our own code (src/illusions/*.jsx), so they are exact:
 // lines that should be equal really are equal, which the "Rodyti tiesą" button proves.

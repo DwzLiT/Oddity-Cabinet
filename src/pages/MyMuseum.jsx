@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
@@ -12,8 +12,31 @@ const SOURCE_NAME = {
   local: 'Oddity Cabinet',
 }
 
+// Filter by type (the museum_items.type column) and search, both kept in the address
+// (?tipas=illusion&q=kauke), so a reload or a shared link keeps them.
+const TYPE_FILTERS = [
+  { id: '', label: 'Visi' },
+  { id: 'illusion', label: 'Iliuzijos' },
+  { id: 'oddity', label: 'Keistenybės' },
+]
+// Lowercase without accents: "kaukė" finds "Kaukė" and "kauke".
+const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+
 export default function MyMuseum() {
   const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const typeFilter = TYPE_FILTERS.some((f) => f.id === params.get('tipas')) ? params.get('tipas') || '' : ''
+  const query = params.get('q') || ''
+  const filtering = Boolean(typeFilter || query.trim())
+  function updateFilter(key, value) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true })
+  }
+  // An exhibit matches if its type fits and the search words are in its title, note or author.
+  const matches = (item) => (!typeFilter || item.type === typeFilter)
+    && norm([item.title, item.note, item.creator].join(' ')).includes(norm(query.trim()))
   const [halls, setHalls] = useState([])
   const [status, setStatus] = useState('loading') // loading | error | ready
   const [errorText, setErrorText] = useState('')
@@ -91,6 +114,9 @@ export default function MyMuseum() {
     setSuccess(`„${item.title}“ pašalintas iš salės „${hall.name}“.`)
   }
 
+  const allItems = halls.flatMap((h) => h.museum_items)
+  const shownCount = allItems.filter(matches).length
+
   return (
     <section>
       <p className="eyebrow">Tavo kabinetas</p>
@@ -127,22 +153,60 @@ export default function MyMuseum() {
       )}
 
       {status === 'ready' && halls.length > 0 && (
+        <div className="catalog-controls">
+          <div className="chips" role="group" aria-label="Eksponato tipas">
+            {TYPE_FILTERS.map((f) => {
+              const count = allItems.filter((i) => !f.id || i.type === f.id).length
+              return (
+                <button key={f.id || 'all'} type="button" className={`chip${typeFilter === f.id ? ' active' : ''}`}
+                  aria-pressed={typeFilter === f.id} onClick={() => updateFilter('tipas', f.id)}>
+                  {f.label} ({count})
+                </button>
+              )
+            })}
+          </div>
+          <div className="search">
+            <input type="search" maxLength={60} placeholder="Ieškoti pagal pavadinimą, pastabą ar autorių"
+              aria-label="Ieškoti mano eksponatų" value={query} onChange={(e) => updateFilter('q', e.target.value)} />
+          </div>
+          {filtering && (
+            <p className="search-note" role="status">
+              Rasta <strong>{shownCount}</strong> iš {allItems.length}.{' '}
+              <button type="button" className="link-btn" onClick={() => setParams({}, { replace: true })}>Rodyti viską</button>
+            </p>
+          )}
+        </div>
+      )}
+
+      {status === 'ready' && halls.length > 0 && filtering && shownCount === 0 && (
+        <Empty title="Nieko nerasta">
+          <p>Jūsų salėse nėra eksponatų, atitinkančių filtrą.</p>
+          <button type="button" className="btn btn-ghost" onClick={() => setParams({}, { replace: true })}>Rodyti viską</button>
+        </Empty>
+      )}
+
+      {status === 'ready' && halls.length > 0 && (
         <div className="halls">
-          {halls.map((hall) => (
+          {/* While filtering, halls without matching exhibits are hidden. */}
+          {halls.filter((hall) => !filtering || hall.museum_items.some(matches)).map((hall) => {
+            const shown = hall.museum_items.filter(matches)
+            return (
             <article key={hall.id} className="hall">
               <header className="hall-head">
                 <div>
                   <h3>{hall.name}</h3>
                   {hall.description && <p className="hall-desc">{hall.description}</p>}
                 </div>
-                <span className="hall-count">{hall.museum_items.length} eksp.</span>
+                <span className="hall-count">
+                  {filtering ? `${shown.length} iš ${hall.museum_items.length}` : hall.museum_items.length} eksp.
+                </span>
               </header>
 
               {hall.museum_items.length === 0 ? (
                 <p className="hall-empty">Salė tuščia. Atidarykite eksponatą <Link to="/keistenybes">kataloge</Link> ir spauskite „Išsaugoti“.</p>
               ) : (
                 <ul className="exhibits">
-                  {hall.museum_items.map((item) => (
+                  {shown.map((item) => (
                     <li key={item.id} className="exhibit">
                       {item.image_url
                         ? <img src={item.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" />
@@ -169,7 +233,8 @@ export default function MyMuseum() {
 
               <button className="link-danger" onClick={() => deleteHall(hall)}>Ištrinti salę</button>
             </article>
-          ))}
+            )
+          })}
         </div>
       )}
     </section>
