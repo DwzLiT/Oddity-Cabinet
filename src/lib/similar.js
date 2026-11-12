@@ -2,6 +2,7 @@ import { searchMet } from '../sources/met.js'
 import { searchCma } from '../sources/cma.js'
 import { searchWellcome } from '../sources/wellcome.js'
 import { searchInat } from '../sources/inaturalist.js'
+import { ILLUSIONS } from '../illusions/list.js'
 
 // "Similar exhibits" for the email Zapier sends after a save (museum_items.similar_items).
 // Found when the visitor presses "Išsaugoti", in the same source as the saved exhibit, using
@@ -12,6 +13,7 @@ export const SIMILAR_COUNT = 5
 const SEARCH = { met: searchMet, cma: searchCma, wellcome: searchWellcome, inat: searchInat }
 const SOURCE_NAME = {
   met: 'The Met', cma: 'Cleveland Museum of Art', wellcome: 'Wellcome Collection', inat: 'iNaturalist',
+  local: 'Oddity Cabinet',
 }
 const TIME_LIMIT_MS = 10000 // saving never waits longer than this for suggestions
 
@@ -53,6 +55,7 @@ const titleKey = (t) => (t || '').toLowerCase().replace(/\s+/g, ' ').trim()
 
 // Returns up to 5 exhibits: [{ title, source_url }]. Never throws: no suggestions is fine.
 export async function findSimilar(item, { hint = '', signal } = {}) {
+  if (item?.source === 'local') return similarIllusions(item)
   const search = SEARCH[item?.source]
   if (!search) return []
   const controller = new AbortController()
@@ -97,4 +100,15 @@ export function similarText(list, source) {
     if (next.length <= 2000) text = next
   })
   return text || null
+}
+
+// Illusions are our own, so "similar" = other illusions of this site: same kind first.
+function similarIllusions(item) {
+  const self = ILLUSIONS.find((i) => i.id === item.external_id)
+  const others = ILLUSIONS.filter((i) => i.id !== item.external_id)
+    .sort((a, b) => Number(b.category === self?.category) - Number(a.category === self?.category))
+  return others.slice(0, SIMILAR_COUNT).map((i) => ({
+    title: i.title,
+    source_url: `${window.location.origin}/iliuzijos/${i.id}`,
+  }))
 }

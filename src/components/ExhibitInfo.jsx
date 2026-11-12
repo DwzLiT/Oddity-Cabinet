@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Empty } from './Status.jsx'
 import SaveToHall from './SaveToHall.jsx'
+import RarityRating from './RarityRating.jsx'
 
 const CC0_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
 
@@ -44,6 +45,8 @@ export default function ExhibitInfo({ item, description, inViewer = false, pictu
           {item.tags.map((t) => <li key={t}>{t}</li>)}
         </ul>
       )}
+
+      <RarityRating key={`rating-${item.source}:${item.external_id}`} item={item} />
 
       {/* key: a new exhibit in the viewer starts with an empty form */}
       <SaveToHall key={`${item.source}:${item.external_id}`} item={item} searchHint={searchHint} />

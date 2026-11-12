@@ -298,6 +298,21 @@ button.nav-login { background: none; font: inherit; cursor: pointer; }
   font: inherit; padding: 0.6rem 0.7rem; border-radius: 8px;
 }
 .form select:focus { outline: 2px solid var(--brass-dim); border-color: var(--brass); }
+/* "Retumo įvertinimas" (Rarity Rating) */
+.rating-box { display: grid; }
+.rating-avg { color: var(--ink-muted); }
+.rating-avg-num { font-family: var(--font-display); font-size: 1.8rem; color: var(--brass); }
+.rating-stars { display: flex; align-items: center; gap: 0.15rem; flex-wrap: wrap; }
+.star {
+  background: none; border: 0; padding: 0.1rem 0.15rem; cursor: pointer;
+  font-size: 1.7rem; line-height: 1; color: var(--line); transition: color 0.12s, transform 0.12s;
+}
+.star.on { color: var(--brass); }
+.star:hover:not(:disabled) { transform: scale(1.15); }
+.star:focus-visible { outline: 2px solid var(--brass-dim); border-radius: 4px; }
+.star:disabled { cursor: wait; }
+.rating-label { margin-left: 0.5rem; font-size: 0.88rem; color: var(--ink-muted); }
+
 .link-btn {
   background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: inherit; text-decoration: underline;
 }
@@ -380,3 +395,38 @@ h1 {
 .lightbox-info .exhibit-h1 { font-family: var(--font-display); font-size: 1.7rem; line-height: 1.2; margin-top: 0.3rem; }
 .lightbox-info .credit-box { margin-top: 1rem; }
 .tag + .badge { margin-left: 0.6rem; }
+
+/* ---------- Salė II: interactive illusions ---------- */
+.card-img-light { background: #f3ede1; }
+.card-img-light .card-noimg { color: #7a6a55; font-family: var(--font-display); font-size: 1.2rem; text-align: center; padding: 1rem; }
+.ill-layout { display: grid; gap: 2.5rem; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; margin-top: 1.5rem; }
+@media (max-width: 900px) { .ill-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } }
+.ill-main { display: grid; gap: 1rem; }
+.ill-stage { background: #f3ede1; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
+.ill-stage svg { display: block; width: 100%; height: auto; }
+.ill-controls { display: flex; flex-wrap: wrap; gap: 0.8rem 1.2rem; align-items: end; }
+.ill-slider { display: grid; gap: 0.3rem; flex: 1 1 220px; font-size: 0.85rem; color: var(--ink-muted); }
+.ill-slider input { accent-color: var(--brass); width: 100%; }
+.ill-select { flex: 0 1 120px; }
+.ill-result { margin: 0; }
+.ill-flags { display: grid; gap: 0.6rem; }
+.ill-flags svg { width: 100%; max-width: 330px; height: auto; color: var(--ink-muted); }
+.ill-side .info-title:first-child { margin-top: 0; }
+.ill-classic { margin: 0 0 1.5rem; }
+.ill-classic img { display: block; width: 100%; max-height: 280px; object-fit: contain; background: #f3ede1; border: 1px solid var(--line); border-radius: 8px; }
+.ill-classic figcaption { margin-top: 0.4rem; }
+.tag-lt { color: var(--brass); }
+.ill-flow { animation: ill-flow 0.9s linear infinite; }
+@keyframes ill-flow { to { transform: translateX(36px); } }
+.ill-stroop { background: #221d17; min-height: 260px; display: grid; place-items: center; text-align: center; padding: 1.5rem; transition: background 0.15s; }
+.ill-stroop-miss { background: #4a1d17; }
+.ill-stroop-word { margin: 0; font-family: var(--font-body); font-weight: 700; font-size: clamp(2.4rem, 9vw, 4.2rem); letter-spacing: 0.06em; }
+.ill-stroop-count { margin: 0 0 0.5rem; font-size: 0.8rem; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.12em; }
+.ill-stroop-text p { margin: 0.3rem 0; }
+.ill-stroop-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; width: 100%; }
+.ill-stroop-buttons .btn { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.ill-swatch { width: 0.9rem; height: 0.9rem; border-radius: 3px; display: inline-block; }
+.ill-walk { animation: ill-walk 9s linear infinite alternate; }
+@keyframes ill-walk { to { transform: translateX(460px); } }
+.ill-shake { animation: ill-shake 0.5s linear infinite; }
+@keyframes ill-shake { 0%, 100% { transform: translate(5px, 0); } 25% { transform: translate(0, 5px); } 50% { transform: translate(-5px, 0); } 75% { transform: translate(0, -5px); } }

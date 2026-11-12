@@ -4,6 +4,7 @@ import { useAuth } from './lib/auth.jsx'
 import RequireAuth from './components/RequireAuth.jsx'
 import Explore from './pages/Explore.jsx'
 import Illusions from './pages/Illusions.jsx'
+import IllusionPage from './pages/IllusionPage.jsx'
 import Oddities from './pages/Oddities.jsx'
 import MyMuseum from './pages/MyMuseum.jsx'
 import Exhibit from './pages/Exhibit.jsx'
@@ -52,6 +53,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Explore />} />
           <Route path="/iliuzijos" element={<Illusions />} />
+          <Route path="/iliuzijos/:id" element={<IllusionPage />} />
           <Route path="/keistenybes" element={<Oddities />} />
           <Route path="/eksponatas/:source/:id" element={<Exhibit />} />
           <Route path="/muziejai" element={<Museums />} />

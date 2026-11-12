@@ -9,6 +9,7 @@ const TYPE_LABEL = { illusion: 'Iliuzija', oddity: 'Keistenybė' }
 const EXHIBIT_SOURCES = new Set(['met', 'cma', 'wellcome', 'inat'])
 const SOURCE_NAME = {
   met: 'The Met', cma: 'Cleveland Museum of Art', wellcome: 'Wellcome Collection', inat: 'iNaturalist',
+  local: 'Oddity Cabinet',
 }
 
 export default function MyMuseum() {
@@ -149,7 +150,9 @@ export default function MyMuseum() {
                       <div>
                         <span className={`tag tag-${item.type}`}>{TYPE_LABEL[item.type]}</span>
                         <p className="exhibit-title">
-                          {EXHIBIT_SOURCES.has(item.source)
+                          {item.source === 'local'
+                            ? <Link to={`/iliuzijos/${encodeURIComponent(item.external_id)}`}>{item.title}</Link>
+                            : EXHIBIT_SOURCES.has(item.source)
                             ? <Link to={`/eksponatas/${item.source}/${encodeURIComponent(item.external_id)}`}>{item.title}</Link>
                             : item.title}
                         </p>

@@ -107,14 +107,18 @@ const plain = (html) => htmlToParagraphs(String(html || '')).join(' ').slice(0, 
 // Commons sometimes writes the author twice ("Unknown authorUnknown author"): keep one.
 function authorText(meta) {
   const text = (plain(meta.Artist?.value) || plain(meta.Credit?.value)).replace(/^(.+?)\s*\1$/, '$1')
+    // Commons' guess for files without an author tag: keep just the user name.
+    .replace(/^No machine-readable author provided\.\s*(.+?)\s+assumed\b.*$/i, '$1')
   return !text || /^unknown( author)?$/i.test(text) ? 'nežinomas autorius' : text.slice(0, 200)
 }
 
 // One Commons file with imageinfo -> a photo we may show, or null.
-function toPhoto(page) {
+// allowSvg: drawings (illusions) are often SVG; Commons then gives a PNG thumbnail of it.
+function toPhoto(page, { allowSvg = false } = {}) {
   const info = page.imageinfo?.[0]
   const meta = info?.extmetadata || {}
-  if (!info || !PICTURE_TYPES.includes(info.mime)) return null
+  const okType = PICTURE_TYPES.includes(info?.mime) || (allowSvg && info?.mime === 'image/svg+xml')
+  if (!info || !okType) return null
   if (!isAllowedLicense(meta.License?.value)) return null
   const thumb = info.thumburl || ''
   const link = info.descriptionurl || ''
@@ -260,4 +264,23 @@ export function museumsErrorText(kind) {
   if (kind === 'offline') return 'Nėra interneto ryšio. Kai ryšys grįš, pabandykite dar kartą.'
   if (kind === 'blocked') return 'Wikipedia ir Wikimedia Commons laikinai riboja užklausas. Pabandykite po minutės.'
   return 'Wikipedia arba Wikimedia Commons šiuo metu neatsako. Pabandykite dar kartą po kelių akimirkų.'
+}
+
+// Named Commons files (e.g. the classic picture of each optical illusion), in one request.
+// Returns Map(fileName -> photo); a file whose license is not allowed is simply missing.
+export async function loadCommonsFiles(fileNames, { signal, width = 640 } = {}) {
+  const names = [...new Set(fileNames.filter(Boolean))]
+  const result = new Map()
+  if (!names.length) return result
+  const data = await getJson(url(COMMONS_API, {
+    action: 'query', titles: names.map((f) => `File:${f}`).join('|'), iiurlwidth: String(width), ...IMAGE_PROPS,
+  }), signal)
+  const resolve = finalTitles(data.query || {})
+  const byTitle = new Map(Object.values(data.query?.pages || {}).map((p) => [p.title, p]))
+  for (const name of names) {
+    const page = byTitle.get(resolve(`File:${name}`))
+    const photo = page ? toPhoto(page, { allowSvg: true }) : null
+    if (photo) result.set(name, photo)
+  }
+  return result
 }
