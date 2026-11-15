@@ -116,3 +116,25 @@ export async function findDescriptions({ wikidataId, objectName, culture, wikipe
   }
   return []
 }
+
+// The Lithuanian Wikipedia article on the same topic as an English one (via its language links),
+// for the "Versti į lietuvių" button: a real Lithuanian text is better than a machine translation.
+// Returns { title, text, url } or null (no Lithuanian article). Same license: CC BY-SA 4.0.
+const LT_WIKI = 'https://lt.wikipedia.org/api/rest_v1/page/summary/'
+export async function findLithuanianArticle(enTitle, { signal } = {}) {
+  const params = new URLSearchParams({
+    action: 'query', titles: String(enTitle).slice(0, 200), prop: 'langlinks', lllang: 'lt',
+    redirects: '1', format: 'json', origin: '*',
+  })
+  const res = await getJson(`${WIKI_API}?${params}`, signal)
+  const page = Object.values(res?.query?.pages || {})[0]
+  const ltTitle = page?.langlinks?.[0]?.['*']
+  if (!ltTitle) return null
+  const s = await getJson(LT_WIKI + encodeURIComponent(ltTitle.replace(/ /g, '_')), signal)
+  if (!s || s.type !== 'standard' || !s.extract) return null
+  return {
+    title: s.title,
+    text: s.extract,
+    url: s.content_urls?.desktop?.page || `https://lt.wikipedia.org/wiki/${encodeURIComponent(s.title)}`,
+  }
+}

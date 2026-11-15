@@ -467,3 +467,28 @@ html:has(dialog.lightbox[open]) { overflow: hidden; }
 @keyframes ill-walk { to { transform: translateX(460px); } }
 .ill-shake { animation: ill-shake 0.5s linear infinite; }
 @keyframes ill-shake { 0%, 100% { transform: translate(5px, 0); } 25% { transform: translate(0, 5px); } 50% { transform: translate(-5px, 0); } 75% { transform: translate(0, -5px); } }
+
+/* "Susiję eksponatai": related exhibits under the exhibit / illusion and in the catalog viewer */
+.related { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--line); display: grid; gap: 0.8rem; }
+.related-title { margin: 0; font-family: var(--font-display); font-size: 1.8rem; color: var(--brass); }
+.related .save-hint { margin: 0; }
+.related-list { margin-top: 0.4rem; }
+.related-start { margin: 0; font-size: 0.9rem; color: var(--ink-muted); }
+.related-start a, .related-start .link-btn { color: var(--brass); font-size: inherit; text-align: left; }
+.related-start a:hover, .related-start .link-btn:hover { color: var(--ink); }
+.related-card-title { font-size: 1.1rem; }
+.related-card-title .link-btn { color: var(--ink); text-decoration: none; font-family: inherit; font-size: inherit; text-align: left; line-height: inherit; }
+.related-card-title .link-btn:hover { color: var(--brass); }
+button.related-img { width: 100%; padding: 0; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font: inherit; }
+/* In the viewer the information column is narrow: smaller cards, two per row. */
+.related-compact { margin-top: 2rem; }
+.related-compact .related-title { font-size: 1.4rem; }
+.related-compact .catalog { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 0.8rem; }
+.related-compact .card-body { padding: 0.6rem 0.7rem 0.7rem; }
+.related-compact .related-card-title { font-size: 1rem; }
+
+/* "Versti į lietuvių" above an exhibit description */
+.translate-bar { margin: 1.2rem 0 -0.4rem; min-height: 2rem; display: flex; align-items: center; }
+.translate-bar .desc-loading { margin: 0; }
+.translate-bar .msg { margin: 0; }
+.btn-small { padding: 0.35rem 0.8rem; font-size: 0.85rem; }

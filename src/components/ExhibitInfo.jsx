@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Empty } from './Status.jsx'
 import SaveToHall from './SaveToHall.jsx'
 import RarityRating from './RarityRating.jsx'
+import { useDescriptionTranslation } from '../lib/translate.js'
 
 const CC0_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
 
@@ -11,6 +12,10 @@ const CC0_URL = 'https://creativecommons.org/publicdomain/zero/1.0/'
 // searchHint: the catalog search the visitor came from, for "similar exhibits" (optional).
 export default function ExhibitInfo({ item, description, inViewer = false, picture = null, searchHint = '' }) {
   const Heading = inViewer ? 'h2' : 'h1'
+  // "Versti į lietuvių": the description in Lithuanian (see lib/translate.js).
+  const tr = useDescriptionTranslation(item, description)
+  const translated = tr.status === 'on' ? tr.data : null
+  const wikiBlocks = translated?.wiki || (description.status === 'ready' ? description.data : null)
   return (
     <>
       <span className="tag tag-oddity">Keistenybė</span>
@@ -18,9 +23,14 @@ export default function ExhibitInfo({ item, description, inViewer = false, pictu
       <Heading className="exhibit-h1">{item.title}</Heading>
       <p className="exhibit-sub">{[item.objectName, item.date].filter(Boolean).join(' · ')}</p>
 
+      {tr.canTranslate && <TranslateBar tr={tr} />}
+
       {description.status === 'curator'
-        ? <CuratorText title={item.curatorTitle} paragraphs={item.curatorText} funFact={item.funFact} />
-        : <Description state={description} sourceUrl={item.source_url} sourceName={item.sourceName} />}
+        ? (translated?.curator
+          ? <CuratorText {...translated.curator} lang="lt" machine />
+          : <CuratorText title={item.curatorTitle} paragraphs={item.curatorText} funFact={item.funFact} />)
+        : <Description state={translated?.wiki ? { status: 'ready', data: translated.wiki } : description}
+          sourceUrl={item.source_url} sourceName={item.sourceName} />}
 
       <h2 className="info-title">Apie eksponatą</h2>
       <dl className="facts">
@@ -63,7 +73,7 @@ export default function ExhibitInfo({ item, description, inViewer = false, pictu
           <a href={item.licenseUrl || CC0_URL} target="_blank" rel="noopener noreferrer">{item.license}</a>
           {' – '}{item.licenseNote || 'galima laisvai naudoti, nurodant šaltinį.'}
         </p>
-        {description.status === 'ready' && <WikipediaCredit blocks={description.data} />}
+        {wikiBlocks && <WikipediaCredit blocks={wikiBlocks} />}
         {description.status === 'curator' && (item.textCredit ? (
           <p>
             {item.textCredit.label}:{' '}
@@ -75,7 +85,13 @@ export default function ExhibitInfo({ item, description, inViewer = false, pictu
             Aprašymo tekstas: {item.sourceName}, taip pat viešasis domenas (CC0).
           </p>
         ))}
-        <p className="credit-note">Tekstai rodomi originalo kalba (anglų).</p>
+        <p className="credit-note">
+          {!translated && 'Tekstai rodomi originalo kalba (anglų).'}
+          {translated?.curator && 'Aprašymas išverstas mašininiu būdu (Microsoft Azure Translator) ir gali būti netikslus. Kiti tekstai – originalo kalba (anglų).'}
+          {translated?.wiki && (translated.wiki.some((d) => d.machine)
+            ? 'Aprašymas išverstas mašininiu būdu (Microsoft Azure Translator) ir gali būti netikslus. Kiti tekstai – originalo kalba (anglų).'
+            : 'Aprašymas iš lietuviškos Wikipedia. Kiti tekstai – originalo kalba (anglų).')}
+        </p>
       </div>
       {picture && picture.large !== picture.view && (
         <p className="credit-note">
@@ -117,24 +133,56 @@ function Description({ state, sourceUrl, sourceName }) {
     <section key={d.title} className="desc" aria-label="Aprašymas">
       <h2 className="info-title">{DESC_HEADING[d.kind](d.term, d.title)}</h2>
       {DESC_HINT[d.kind] && <p className="desc-hint">{DESC_HINT[d.kind]}</p>}
-      <p className="desc-text" lang="en">{d.text}</p>
+      <p className="desc-text" lang={d.lt || d.machine ? 'lt' : 'en'}>{d.text}</p>
       <p className="desc-credit">
-        Šaltinis: <a href={d.url} target="_blank" rel="noopener noreferrer">Wikipedia, „{d.title}“</a>
+        {d.lt ? (
+          <>Šaltinis: <a href={d.lt.url} target="_blank" rel="noopener noreferrer">lietuviška Wikipedia, „{d.lt.title}“</a></>
+        ) : d.machine ? (
+          <>Mašininis vertimas iš anglų k. (Microsoft Azure Translator). Originalas:{' '}
+            <a href={d.url} target="_blank" rel="noopener noreferrer">Wikipedia, „{d.title}“</a></>
+        ) : (
+          <>Šaltinis: <a href={d.url} target="_blank" rel="noopener noreferrer">Wikipedia, „{d.title}“</a></>
+        )}
       </p>
     </section>
   ))
 }
 
 // The museum's own curator text (CMA). Plain text paragraphs; the license is named in the credits box.
-function CuratorText({ title, paragraphs, funFact }) {
+// lang="lt" + machine: the machine translated version (lib/translate.js).
+function CuratorText({ title, paragraphs, funFact, lang = 'en', machine = false }) {
   return (
     <section className="desc" aria-label="Aprašymas">
       <h2 className="info-title">{title || 'Muziejaus kuratorių aprašymas'}</h2>
-      {paragraphs.map((text, i) => <p key={i} className="desc-text" lang="en">{text}</p>)}
+      {paragraphs.map((text, i) => <p key={i} className="desc-text" lang={lang}>{text}</p>)}
       {funFact && (
-        <p className="desc-fact"><strong>Ar žinojote?</strong> <span lang="en">{funFact}</span></p>
+        <p className="desc-fact"><strong>Ar žinojote?</strong> <span lang={lang}>{funFact}</span></p>
       )}
+      {machine && <p className="desc-credit">Mašininis vertimas iš anglų k. (Microsoft Azure Translator).</p>}
     </section>
+  )
+}
+
+// "Versti į lietuvių" / "Rodyti originalą" above the description.
+function TranslateBar({ tr }) {
+  return (
+    <div className="translate-bar">
+      {tr.status === 'off' && (
+        <button type="button" className="btn btn-ghost btn-small" onClick={tr.translate}>Versti į lietuvių</button>
+      )}
+      {tr.status === 'loading' && <span className="desc-loading" role="status">Verčiama į lietuvių kalbą…</span>}
+      {tr.status === 'on' && (
+        <button type="button" className="btn btn-ghost btn-small" onClick={tr.showOriginal}>Rodyti originalą (anglų k.)</button>
+      )}
+      {tr.status === 'error' && (
+        <p className="msg msg-error" role="alert">
+          {tr.errorKind === 'limit'
+            ? 'Šį mėnesį nemokamas vertimų limitas baigėsi. Tekstas rodomas anglų kalba.'
+            : 'Nepavyko išversti. '}
+          {tr.errorKind !== 'limit' && <button type="button" className="link-btn" onClick={tr.translate}>Bandyti dar kartą</button>}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -144,7 +192,9 @@ function WikipediaCredit({ blocks }) {
   return (
     <p>
       Aprašymų tekstai: Wikipedia ({blocks.map((d, i) => (
-        <span key={d.title}>{i > 0 && ', '}<a href={d.url} target="_blank" rel="noopener noreferrer">„{d.title}“</a></span>
+        // A Lithuanian Wikipedia article ("Versti į lietuvių") is credited instead of the English one.
+        <span key={d.title}>{i > 0 && ', '}<a href={d.lt?.url || d.url} target="_blank" rel="noopener noreferrer">
+          „{d.lt?.title || d.title}“{d.lt && ' (lt)'}</a></span>
       ))}), licencija{' '}
       <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.lt" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>.
     </p>

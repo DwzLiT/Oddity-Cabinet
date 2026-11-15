@@ -14,7 +14,7 @@ import { useEffect, useRef } from 'react'
 // renderInfo(item, index)   optional: the information column (default: Commons photo credits)
 // label, prevText, nextText: words for what is shown ("Eksponatas", "← Ankstesnis"…)
 export default function Lightbox({ items, index, onClose, onIndex, renderMedia, renderBelow, renderInfo,
-  label = 'Nuotrauka', prevText = '← Ankstesnė', nextText = 'Kita →' }) {
+  label = 'Nuotrauka', prevText = '← Ankstesnė', nextText = 'Kita →', scrollKey = '' }) {
   const dialog = useRef(null)
   const info = useRef(null)
   const open = index !== null && index >= 0 && index < items.length
@@ -29,10 +29,11 @@ export default function Lightbox({ items, index, onClose, onIndex, renderMedia, 
     if (!open && d.open) d.close()
   }, [open])
 
-  // A new item starts with its information scrolled to the top.
+  // A new item starts with its information scrolled to the top. scrollKey: the caller can say
+  // that something else is shown now (e.g. a related exhibit opened in the same window).
   useEffect(() => {
     if (info.current) info.current.scrollTop = 0
-  }, [index])
+  }, [index, scrollKey])
 
   useEffect(() => {
     if (!open || count < 2) return

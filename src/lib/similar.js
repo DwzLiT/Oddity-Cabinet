@@ -53,9 +53,12 @@ function searches(item, hint) {
 
 const titleKey = (t) => (t || '').toLowerCase().replace(/\s+/g, ' ').trim()
 
-// Returns up to 5 exhibits: [{ title, source_url }]. Never throws: no suggestions is fine.
-export async function findSimilar(item, { hint = '', signal } = {}) {
-  if (item?.source === 'local') return similarIllusions(item)
+// Returns up to `count` exhibits: [{ source, external_id, title, source_url, image_url, license, sourceName }].
+// The email uses only title + source_url; "Susiję eksponatai" (components/RelatedExhibits.jsx) shows cards.
+// `exclude`: "source:external_id" keys not to suggest (exhibits already on the visitor's path).
+// Never throws: no suggestions is fine.
+export async function findSimilar(item, { hint = '', count = SIMILAR_COUNT, exclude = [], signal } = {}) {
+  if (item?.source === 'local') return similarIllusions(item, count, exclude)
   const search = SEARCH[item?.source]
   if (!search) return []
   const controller = new AbortController()
@@ -64,18 +67,25 @@ export async function findSimilar(item, { hint = '', signal } = {}) {
   const timer = setTimeout(stop, TIME_LIMIT_MS)
 
   const found = []
-  const seen = new Set([String(item.external_id), titleKey(item.title)])
+  const skip = exclude.filter((k) => k.startsWith(`${item.source}:`)).map((k) => k.slice(item.source.length + 1))
+  const seen = new Set([String(item.external_id), titleKey(item.title), ...skip])
   try {
     for (const [q, extra] of searches(item, String(hint || '').trim())) {
       const { items } = await search(q, { limit: LIMIT[item.source], offset: 0, ...extra, signal: controller.signal })
       for (const other of items || []) {
         const id = String(other.external_id)
         const key = titleKey(other.title)
-        if (seen.has(id) || seen.has(key) || !other.source_url) continue
+        // "1950.86.b" is a part of the same object as "1950.86" (CMA): not a different exhibit.
+        const partOfSelf = id.startsWith(`${item.external_id}.`) || String(item.external_id).startsWith(`${id}.`)
+        if (seen.has(id) || seen.has(key) || partOfSelf || !other.source_url) continue
         seen.add(id)
         seen.add(key)
-        found.push({ title: other.title, source_url: other.source_url })
-        if (found.length >= SIMILAR_COUNT) return found
+        found.push({
+          source: item.source, external_id: id, title: other.title, source_url: other.source_url,
+          image_url: other.image_url || null, license: other.license || null,
+          sourceName: other.sourceName || SOURCE_NAME[item.source],
+        })
+        if (found.length >= count) return found
       }
     }
   } catch (err) {
@@ -103,12 +113,17 @@ export function similarText(list, source) {
 }
 
 // Illusions are our own, so "similar" = other illusions of this site: same kind first.
-function similarIllusions(item) {
+function similarIllusions(item, count = SIMILAR_COUNT, exclude = []) {
   const self = ILLUSIONS.find((i) => i.id === item.external_id)
-  const others = ILLUSIONS.filter((i) => i.id !== item.external_id)
+  const others = ILLUSIONS.filter((i) => i.id !== item.external_id && !exclude.includes(`local:${i.id}`))
     .sort((a, b) => Number(b.category === self?.category) - Number(a.category === self?.category))
-  return others.slice(0, SIMILAR_COUNT).map((i) => ({
+  return others.slice(0, count).map((i) => ({
+    source: 'local',
+    external_id: i.id,
     title: i.title,
     source_url: `${window.location.origin}/iliuzijos/${i.id}`,
+    image_url: i.image || null,
+    license: null,
+    sourceName: SOURCE_NAME.local,
   }))
 }

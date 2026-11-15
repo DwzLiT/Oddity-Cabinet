@@ -4,6 +4,7 @@ import { exhibitErrorText, useExhibit } from '../lib/useExhibit.js'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
 import ExhibitInfo, { CannotShow, Thumbs } from '../components/ExhibitInfo.jsx'
 import FallbackImg from '../components/FallbackImg.jsx'
+import RelatedExhibits from '../components/RelatedExhibits.jsx'
 
 // The exhibit's own page, for direct links (the catalog itself opens exhibits in its photo viewer).
 // `search` is used when the visitor opened the link directly (not from the catalog).
@@ -27,6 +28,9 @@ export default function Exhibit() {
   const [shownFor, setShownFor] = useState({ key: '', index: 0 })
   const key = `${source}:${id}`
   const shown = shownFor.key === key ? shownFor.index : 0
+
+  // What the visitor searched in the catalog: helps find similar exhibits.
+  const searchHint = new URLSearchParams(location.state?.fromSearch || '').get('q') || ''
 
   const pictures = canShow ? item.pictures : []
   const big = pictures[shown] || pictures[0]
@@ -57,11 +61,11 @@ export default function Exhibit() {
           </div>
 
           <div className="exhibit-info">
-            <ExhibitInfo item={item} description={description}
-              searchHint={new URLSearchParams(location.state?.fromSearch || '').get('q') || ''} />
+            <ExhibitInfo item={item} description={description} searchHint={searchHint} />
           </div>
         </article>
       )}
+      {canShow && <RelatedExhibits item={item} searchHint={searchHint} />}
     </section>
   )
 }

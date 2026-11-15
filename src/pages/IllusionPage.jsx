@@ -6,6 +6,7 @@ import { loadCommonsFiles } from '../sources/museums.js'
 import { Empty } from '../components/Status.jsx'
 import SaveToHall from '../components/SaveToHall.jsx'
 import RarityRating from '../components/RarityRating.jsx'
+import RelatedExhibits from '../components/RelatedExhibits.jsx'
 
 // One interactive illusion: the drawing, the task, why it works, the classic picture and saving.
 export default function IllusionPage() {
@@ -113,6 +114,7 @@ export default function IllusionPage() {
           {current.status !== 'loading' && <SaveToHall item={item} />}
         </aside>
       </div>
+      <RelatedExhibits item={item} />
     </section>
   )
 }
