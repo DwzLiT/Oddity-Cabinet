@@ -209,9 +209,11 @@ export async function getInatObject(id, { signal } = {}) {
     // Without a link from iNaturalist we try the scientific name, then the genus.
     wikipediaTitle: wikipediaTitle(taxon.wikipedia_url) || taxon.name || '',
     wikipediaGenus: /^[A-Z][a-z]+ /.test(taxon.name || '') ? taxon.name.split(' ')[0] : '',
-    // The closest groups above this taxon (usually genus, then family), for "similar exhibits".
+    // The closest groups above this taxon, nearest first (e.g. genus, family, superfamily,
+    // suborder), for "similar exhibits". A higher group is searched only while fewer than 5
+    // are found: a small genus + family can hold just 3 other species (blue dragon).
     // ancestor_ids ends with the taxon itself.
-    relatedTaxa: (taxon.ancestor_ids || []).slice(-3, -1).reverse(),
+    relatedTaxa: (taxon.ancestor_ids || []).slice(-5, -1).reverse(),
     curatorText: [],
     funFact: '',
     idLabel: 'Stebėjimo nr.',

@@ -108,11 +108,39 @@ button.nav-login { background: none; font: inherit; cursor: pointer; }
 
 /* My museum */
 .section-title { font-family: var(--font-display); font-size: 2rem; margin: 3rem 0 1rem; }
-.hall-form {
-  max-width: 520px; margin-top: 2rem; padding: 1.4rem;
+/* "Mano salės" title with the "Kurti naują salę" button on its right (wraps under it on a phone). */
+.halls-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem 1.2rem; flex-wrap: wrap; margin: 2rem 0 1rem; }
+.halls-head .section-title { margin: 0; }
+.form-title { margin: 0; font-family: var(--font-display); font-size: 1.4rem; color: var(--ink); }
+
+/* "Nauja salė" pop-up window (components/NewHallDialog.jsx) */
+.modal {
+  width: min(520px, calc(100% - 32px)); padding: 0; position: fixed;
+  background: var(--bg-raised); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+}
+.modal::backdrop { background: rgba(8, 6, 4, 0.85); }
+.modal-form { padding: 1.4rem; }
+.modal-form .form-title { padding-right: 2.6rem; } /* room for the × button */
+.modal-form input { background: var(--bg); } /* fields stand out from the window */
+.modal-actions { display: flex; justify-content: flex-end; gap: 0.6rem; flex-wrap: wrap; }
+html:has(dialog.modal[open]) { overflow: hidden; }
+
+/* Mano muziejus: "Kolekcijos istorija" chart */
+.history {
+  margin: 3rem 0 0; padding: 1.4rem;
   background: var(--bg-raised); border: 1px solid var(--line); border-radius: 14px;
 }
-.form-title { margin: 0; font-family: var(--font-display); font-size: 1.4rem; color: var(--ink); }
+.history svg { display: block; width: 100%; height: auto; margin-top: 0.8rem; }
+.history-summary { margin: 0.3rem 0 0; color: var(--ink-muted); font-size: 0.92rem; }
+.history-legend { display: flex; gap: 1.2rem; list-style: none; padding: 0; margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--ink-muted); }
+.history-legend span { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; margin-right: 0.4rem; vertical-align: -1px; }
+.history-grid { stroke: var(--line); stroke-width: 1; }
+.history-axis { fill: var(--ink-muted); font-size: 11px; font-family: var(--font-body); }
+/* The SVG shrinks with the screen, so its text needs bigger units on a phone to stay readable. */
+@media (max-width: 600px) {
+  .history { padding: 1rem; }
+  .history-axis { font-size: 17px; }
+}
 
 .halls { display: grid; gap: 1.2rem; }
 .hall {

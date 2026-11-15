@@ -34,6 +34,29 @@ create table public.museum_items (
   note          text check (char_length(note) <= 500),
   similar_items text check (char_length(similar_items) <= 2000),
   first_save_today boolean not null default false, -- set by trigger; Zapier emails only when true
+  -- Readable source for the email ("iNaturalist", not "inat"); filled by Postgres, never by the browser.
+  source_name   text generated always as (
+    case source
+      when 'met'         then 'The Met'
+      when 'cma'         then 'Cleveland Museum of Art'
+      when 'wellcome'    then 'Wellcome Collection'
+      when 'inat'        then 'iNaturalist'
+      when 'wiki'        then 'Wikipedia'
+      when 'smithsonian' then 'Smithsonian'
+      when 'aic'         then 'Art Institute of Chicago'
+      when 'local'       then 'Oddity Cabinet'
+      else source
+    end
+  ) stored,
+  -- Up to 5 similar exhibits with pictures, sent by the browser: [{title, url, image}].
+  similar_cards jsonb check (
+    case
+      when similar_cards is null then true
+      when jsonb_typeof(similar_cards) <> 'array' then false
+      else jsonb_array_length(similar_cards) <= 5 and octet_length(similar_cards::text) <= 8000
+    end
+  ),
+  similar_html  text, -- email HTML built from similar_cards by a trigger, never by the browser
   created_at    timestamptz not null default now(),
   unique (collection_id, source, external_id)
 );
@@ -78,6 +101,77 @@ $$;
 create trigger museum_items_mark_first_save_today
   before insert on public.museum_items
   for each row execute function public.museum_items_mark_first_save_today();
+
+-- Email HTML of the similar exhibits (pictures + linked titles), see 2026-11-15_similar_html.sql.
+-- & < > " ' -> HTML entities, so text is shown as text and never read as HTML.
+create function public.html_escape(t text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select replace(replace(replace(replace(replace(t,
+    '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;')
+$$;
+
+create function public.museum_items_build_similar_html()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  card     jsonb;
+  link     text;
+  pic      text;
+  label    text;
+  pic_cell text;
+  html_rows text := '';
+  safe_url constant text := '^https://[^[:space:]"''<>]+$';
+  -- Links lead to our own exhibit pages: https, or http://localhost while testing.
+  safe_link constant text := '^(https://|http://localhost(:[0-9]+)?/)[^[:space:]"''<>]+$';
+begin
+  new.similar_html := null; -- whatever the browser sent is thrown away
+
+  if new.similar_cards is null or jsonb_typeof(new.similar_cards) <> 'array' then
+    return new;
+  end if;
+
+  for card in select value from jsonb_array_elements(new.similar_cards) limit 5 loop
+    continue when jsonb_typeof(card) <> 'object';
+
+    link := card ->> 'url';
+    continue when link is null or link !~ safe_link or length(link) > 500;
+
+    label := left(coalesce(nullif(btrim(card ->> 'title'), ''), 'Be pavadinimo'), 150);
+
+    pic := card ->> 'image';
+    if pic is not null and (pic !~ safe_url or length(pic) > 500) then
+      pic := null;
+    end if;
+
+    pic_cell := case when pic is null then '' else
+      '<a href="' || public.html_escape(link) || '"><img src="' || public.html_escape(pic)
+      || '" width="96" alt="" style="display:block;width:96px;height:auto;border:0;border-radius:6px"></a>'
+    end;
+
+    html_rows := html_rows
+      || '<tr><td style="width:96px;padding:8px 12px 8px 0;vertical-align:top">' || pic_cell || '</td>'
+      || '<td style="padding:8px 0;vertical-align:top;font-family:Georgia,serif;font-size:15px;line-height:1.4">'
+      || '<a href="' || public.html_escape(link) || '" style="color:#7a5a1e">'
+      || public.html_escape(label) || '</a></td></tr>';
+  end loop;
+
+  if html_rows <> '' then
+    new.similar_html := '<table role="presentation" cellpadding="0" cellspacing="0" border="0">'
+      || html_rows || '</table>';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger museum_items_build_similar_html
+  before insert or update on public.museum_items
+  for each row execute function public.museum_items_build_similar_html();
 
 create index museum_items_collection_idx on public.museum_items (collection_id);
 create index museum_items_user_idx on public.museum_items (user_id);

@@ -1,6 +1,6 @@
-import { searchMet } from '../sources/met.js'
-import { searchCma } from '../sources/cma.js'
-import { searchWellcome } from '../sources/wellcome.js'
+import { MET_THEMES, searchMet } from '../sources/met.js'
+import { CMA_THEMES, searchCma } from '../sources/cma.js'
+import { WELLCOME_THEMES, searchWellcome } from '../sources/wellcome.js'
 import { searchInat } from '../sources/inaturalist.js'
 import { ILLUSIONS } from '../illusions/list.js'
 
@@ -11,6 +11,7 @@ import { ILLUSIONS } from '../illusions/list.js'
 
 export const SIMILAR_COUNT = 5
 const SEARCH = { met: searchMet, cma: searchCma, wellcome: searchWellcome, inat: searchInat }
+const THEMES = { met: MET_THEMES, cma: CMA_THEMES, wellcome: WELLCOME_THEMES }
 const SOURCE_NAME = {
   met: 'The Met', cma: 'Cleveland Museum of Art', wellcome: 'Wellcome Collection', inat: 'iNaturalist',
   local: 'Oddity Cabinet',
@@ -31,8 +32,8 @@ const LIMIT = { met: 12, cma: 30, wellcome: 30, inat: 30 }
 function searches(item, hint) {
   const byHint = hint && hint.length >= 3 ? [[hint.slice(0, 100), {}]] : []
   if (item.source === 'inat') {
-    // The same genus, then the same family (by taxon id: a name search also finds look-alike
-    // names, e.g. "Antennarius" found the crab "Romaleon antennarium").
+    // The same genus, then the same family, then the next groups up (by taxon id: a name
+    // search also finds look-alike names, e.g. "Antennarius" found the crab "Romaleon antennarium").
     return [...(item.relatedTaxa || []).map((id) => ['', { taxonId: id }]), ...byHint]
   }
   const tags = (item.tags || []).map((t) => (typeof t === 'string' ? t : t.term)).filter(Boolean)
@@ -42,13 +43,42 @@ function searches(item, hint) {
     // but looser: "Helminths" also found an aerial view of St Pancras), then the catalog search.
     const bySubject = tags.slice(0, 2).map((s) => ['', { subject: s.slice(0, 100) }])
     const byText = tags[0] ? [[firstPart(tags[0]), {}]] : []
-    return [...bySubject, ...byText, ...byHint]
+    const { byTheme, byTitle } = fallbacks(item, tags, hint)
+    return [...bySubject, ...byText, ...byHint, ...byTheme, ...byTitle]
   }
   const type = firstPart(item.objectName)
   const culture = firstPart(item.culture)
   const list = [type && culture ? `${culture} ${type}` : '', type, firstPart(tags[0])]
   const byType = [...new Set(list.filter((q) => q && q.length >= 3))].slice(0, 2).map((q) => [q, {}])
-  return [...byType, ...byHint]
+  // A theme named in the title goes FIRST here: an object type ("Painting") is far too broad
+  // ("Memento Mori" got a race track), while the theme is exactly what the exhibit shows.
+  const { byTheme, byTitle } = fallbacks(item, tags, hint)
+  return [...byTheme, ...byType, ...byHint, ...byTitle]
+}
+
+// Extra searches, so there are 5 even when the ones above find fewer (half of the Wellcome
+// works have no subjects; an exhibit opened from an email link has no catalog search):
+// byTheme: one of our catalog themes named in the title ("A mummy brought from Egypt" ->
+//   "mummy"), which stays on topic;
+// byTitle: the title itself, cut to its first part ("Instruments for trepanning, 18th
+//   century" -> "Instruments for trepanning"): looser, so it always comes last.
+function fallbacks(item, tags, hint) {
+  const words = ` ${[item.title, item.objectName, ...tags].join(' ').toLowerCase()} `
+  const theme = (THEMES[item.source] || [])
+    .filter((t) => !t.type) // "Miscellaneous" is a CMA type filter, not a word to look for
+    .map((t) => t.q)
+    .sort((a, b) => b.length - a.length) // the most specific theme first
+    .find((q) => new RegExp(`[^a-z]${q.replace(/(es|s|y)$/, '')}`).test(words))
+  const title = (item.title || '').split(/[.;,(&:[]/)[0].trim().slice(0, 80)
+  // Never repeat a search: the visitor's catalog search, the theme and the title can be the same words.
+  const used = new Set([titleKey(hint)])
+  const once = (q) => {
+    if (!q || q.length < 4 || used.has(titleKey(q))) return []
+    used.add(titleKey(q))
+    return [[q, {}]]
+  }
+  const byTheme = once(theme)
+  return { byTheme, byTitle: once(title) }
 }
 
 const titleKey = (t) => (t || '').toLowerCase().replace(/\s+/g, ' ').trim()
@@ -98,18 +128,48 @@ export async function findSimilar(item, { hint = '', count = SIMILAR_COUNT, excl
 }
 
 // Plain text for the email (the column holds at most 2000 characters):
-// "1. Mask of a Young Boy (Cleveland Museum of Art)\n   https://…"
+// "1. Mask of a Young Boy (Cleveland Museum of Art)\n   https://<our site>/eksponatas/cma/…"
 export function similarText(list, source) {
   if (!list.length) return null
   const name = SOURCE_NAME[source] || source
   let text = ''
   list.forEach((s, i) => {
-    const entry = `${i + 1}. ${String(s.title).slice(0, 150)} (${name})\n   ${s.source_url}`
+    const entry = `${i + 1}. ${String(s.title).slice(0, 150)} (${name})\n   ${ourPageUrl(s)}`
     // Whole entries only: a cut-off link would be broken in the email.
     const next = text ? `${text}\n${entry}` : entry
     if (next.length <= 2000) text = next
   })
   return text || null
+}
+
+// The email links lead to OUR exhibit page (picture, description, source, saving), not to
+// the museum's site; the museum is linked from there. The address is the site the visitor
+// saved on: the Vercel address in production, localhost while testing.
+function ourPageUrl(s) {
+  const path = s.source === 'local'
+    ? `/iliuzijos/${encodeURIComponent(s.external_id)}`
+    : `/eksponatas/${s.source}/${encodeURIComponent(s.external_id)}`
+  return window.location.origin + path
+}
+
+// Cards for the email with pictures (museum_items.similar_cards, at most 5).
+// The database turns them into HTML itself (similar_html) and drops anything that isn't a
+// plain https:// address (or http://localhost while testing), so here we only shape the data. Pictures of our own illusions have
+// site-relative paths ("/illusions/ouchi.png"): made absolute so an email can load them.
+// SVG pictures are left out: Gmail doesn't show SVG.
+export function similarCards(list) {
+  if (!list.length) return null
+  const absolute = (url) => {
+    try { return new URL(url, window.location.origin).href } catch { return null }
+  }
+  return list.slice(0, SIMILAR_COUNT).map((s) => {
+    const image = s.image_url ? absolute(s.image_url) : null
+    return {
+      title: String(s.title || '').slice(0, 150),
+      url: ourPageUrl(s),
+      image: image && !/\.svg($|\?)/i.test(image) ? image : null,
+    }
+  })
 }
 
 // Illusions are our own, so "similar" = other illusions of this site: same kind first.

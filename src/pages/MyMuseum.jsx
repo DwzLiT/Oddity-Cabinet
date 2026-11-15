@@ -3,10 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
 import { Empty, ErrorState, Loading } from '../components/Status.jsx'
+import HistoryChart from '../components/HistoryChart.jsx'
+import NewHallDialog from '../components/NewHallDialog.jsx'
 
 const TYPE_LABEL = { illusion: 'Iliuzija', oddity: 'Keistenybė' }
 // Sources that have their own exhibit page (/eksponatas/:source/:id).
 const EXHIBIT_SOURCES = new Set(['met', 'cma', 'wellcome', 'inat'])
+// Same names as the museum_items.source_name column (supabase/2026-11-15_source_name.sql).
 const SOURCE_NAME = {
   met: 'The Met', cma: 'Cleveland Museum of Art', wellcome: 'Wellcome Collection', inat: 'iNaturalist',
   local: 'Oddity Cabinet',
@@ -41,9 +44,7 @@ export default function MyMuseum() {
   const [status, setStatus] = useState('loading') // loading | error | ready
   const [errorText, setErrorText] = useState('')
 
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [creating, setCreating] = useState(false) // is the "Nauja salė" window open?
   const [formError, setFormError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -70,25 +71,16 @@ export default function MyMuseum() {
     load()
   }, [load])
 
-  async function createHall(e) {
-    e.preventDefault()
-    setSaving(true)
+  function openCreate() {
     setFormError('')
     setSuccess('')
+    setCreating(true)
+  }
 
-    const { data, error } = await supabase
-      .from('collections')
-      .insert({ name: name.trim(), description: description.trim() || null })
-      .select('id, name, description, created_at')
-      .single()
-
-    setSaving(false)
-    if (error) return setFormError('Nepavyko sukurti salės. ' + error.message)
-
-    setHalls((list) => [{ ...data, museum_items: [] }, ...list])
-    setName('')
-    setDescription('')
-    setSuccess(`Salė „${data.name}“ sukurta.`)
+  function hallCreated(hall) {
+    setCreating(false)
+    setHalls((list) => [{ ...hall, museum_items: [] }, ...list])
+    setSuccess(`Salė „${hall.name}“ sukurta.`)
   }
 
   async function deleteHall(hall) {
@@ -123,32 +115,23 @@ export default function MyMuseum() {
       <h1>Mano muziejus</h1>
       <p className="lead">Kurk sales ir pildyk jas eksponatais, kuriuos atrandi kabinete. Prisijungta kaip {user.email}.</p>
 
-      <form className="form hall-form" onSubmit={createHall}>
-        <p className="form-title">Nauja salė</p>
-        <label>
-          Pavadinimas
-          <input required maxLength={80} placeholder="pvz. Keista gamta" value={name}
-            onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label>
-          Aprašymas (nebūtina)
-          <input maxLength={500} placeholder="Kas bus šioje salėje?" value={description}
-            onChange={(e) => setDescription(e.target.value)} />
-        </label>
-        {formError && <p className="msg msg-error" role="alert">{formError}</p>}
-        {success && <p className="msg msg-ok" role="status">{success}</p>}
-        <button className="btn" type="submit" disabled={saving || !name.trim()}>
-          {saving ? 'Kuriama…' : 'Sukurti salę'}
-        </button>
-      </form>
+      <div className="halls-head">
+        <h2 className="section-title">Mano salės</h2>
+        {status !== 'loading' && (
+          <button type="button" className="btn" onClick={openCreate}>+ Kurti naują salę</button>
+        )}
+      </div>
+      <NewHallDialog open={creating} onClose={() => setCreating(false)} onCreated={hallCreated} />
 
-      <h2 className="section-title">Mano salės</h2>
+      {formError && <p className="msg msg-error" role="alert">{formError}</p>}
+      {success && <p className="msg msg-ok" role="status">{success}</p>}
 
       {status === 'loading' && <Loading text="Atrakinamas jūsų kabinetas…" />}
       {status === 'error' && <ErrorState text={errorText} onRetry={load} />}
       {status === 'ready' && halls.length === 0 && (
         <Empty title="Jūsų muziejus dar tuščias">
-          <p>Sukurkite pirmą salę aukščiau, tada <Link to="/keistenybes">atraskite keistenybių</Link> arba <Link to="/iliuzijos">iliuzijų</Link> ir išsaugokite jas čia.</p>
+          <p>Sukurkite pirmą salę, tada <Link to="/keistenybes">atraskite keistenybių</Link> arba <Link to="/iliuzijos">iliuzijų</Link> ir išsaugokite jas čia.</p>
+          <button type="button" className="btn" onClick={openCreate}>Kurti naują salę</button>
         </Empty>
       )}
 
@@ -237,6 +220,8 @@ export default function MyMuseum() {
           })}
         </div>
       )}
+
+      {status === 'ready' && allItems.length > 0 && <HistoryChart items={allItems} />}
     </section>
   )
 }

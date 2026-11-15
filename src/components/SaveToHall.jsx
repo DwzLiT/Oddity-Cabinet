@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
-import { findSimilar, similarText } from '../lib/similar.js'
+import { findSimilar, similarCards, similarText } from '../lib/similar.js'
 
 // "Išsaugoti į salę": copies a snapshot of the exhibit into museum_items.
 // The snapshot matters: the Zapier webhook only receives this one row, so it must carry
 // the title, picture, source, license and author by itself.
 // similar_items: 5 similar exhibits from the same museum, found at save time (see lib/similar.js).
-// What the browser does NOT send: user_id (database default = the signed-in user) and
-// user_email (a database trigger always sets it). RLS also checks that the hall is yours.
+// What the browser does NOT send: user_id (database default = the signed-in user),
+// user_email and similar_html (database triggers always set them). RLS also checks that the hall is yours.
 export default function SaveToHall({ item, searchHint = '' }) {
   const { user } = useAuth()
   const [halls, setHalls] = useState([])
@@ -56,7 +56,7 @@ export default function SaveToHall({ item, searchHint = '' }) {
     setSaving('similar')
     setMessage(null)
     // Suggestions for the email; if the museum is slow or fails, we save without them.
-    const similar = similarText(await findSimilar(item, { hint: searchHint }), item.source)
+    const similarList = await findSimilar(item, { hint: searchHint })
     setSaving('saving')
     const { error } = await supabase.from('museum_items').insert({
       collection_id: hallId,
@@ -69,7 +69,9 @@ export default function SaveToHall({ item, searchHint = '' }) {
       license: item.license || null,
       creator: item.creator || null,
       note: note.trim().slice(0, 500) || null,
-      similar_items: similar,
+      similar_items: similarText(similarList, item.source),
+      // With pictures; the database builds the email HTML (similar_html) from these itself.
+      similar_cards: similarCards(similarList),
     })
     setSaving(false)
     const hall = halls.find((h) => h.id === hallId)
