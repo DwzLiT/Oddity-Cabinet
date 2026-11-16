@@ -2,7 +2,7 @@
 
 Interaktyvus internetinis keistenybių ir optinių iliuzijų muziejus. Lankytojai atranda tikras pasaulio keistenybes iš viešų muziejų ir mokslo duomenų bazių, išbando interaktyvias iliuzijas ir kuria savo asmeninį muziejų iš salių ir eksponatų. Išsaugojus eksponatą, vartotojas automatiškai gauna laišką su panašiais eksponatais.
 
-**Gyva nuoroda:** _bus pridėta po Vercel diegimo_
+**Gyva nuoroda:** https://oddity-cabient.vercel.app/
 
 ## Technologijos
 
@@ -28,10 +28,12 @@ Duomenų bazė: Supabase → SQL Editor → įvykdykite [`supabase/schema.sql`](
 
 Reikšmės niekada nekeliamos į repo (`.env.local` yra `.gitignore`).
 
-| Kintamasis | Kur naudojamas |
-|---|---|
-| `VITE_SUPABASE_URL` | naršyklė (viešas) |
-| `VITE_SUPABASE_ANON_KEY` | naršyklė (viešas, apsaugotas RLS) |
+| Kintamasis | Kur naudojamas | Vercel tipas |
+|---|---|---|
+| `VITE_SUPABASE_URL` | naršyklė (viešas) | Config |
+| `VITE_SUPABASE_ANON_KEY` | naršyklė (viešas, apsaugotas RLS) | Config |
+| `AZURE_TRANSLATOR_KEY` | tik serverio funkcija `api/translate.js` (slaptas) | Secret |
+| `AZURE_TRANSLATOR_REGION` | tik serverio funkcija `api/translate.js` | Secret |
 
 ## Duomenų modelis
 
