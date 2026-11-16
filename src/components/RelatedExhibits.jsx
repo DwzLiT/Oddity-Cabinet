@@ -103,7 +103,9 @@ export default function RelatedExhibits({ item, searchHint = '', compact = false
               <li key={`${s.source}:${s.external_id}`} className="card">
                 {go({
                   step, newTrail: nextTrail, tabIndex: -1, 'aria-hidden': 'true',
-                  className: `card-img related-img${s.image_url ? '' : ' card-img-light'}`,
+                  // Light background without a picture, and for illusions: their Commons drawings are
+                  // black lines on a transparent background (invisible on the dark card).
+                  className: `card-img related-img${s.image_url && s.source !== 'local' ? '' : ' card-img-light'}`,
                   children: s.image_url
                     ? <img src={s.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" />
                     : <span className="card-noimg">{s.title}</span>,

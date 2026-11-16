@@ -2,6 +2,7 @@ import { MET_THEMES, searchMet } from '../sources/met.js'
 import { CMA_THEMES, searchCma } from '../sources/cma.js'
 import { WELLCOME_THEMES, searchWellcome } from '../sources/wellcome.js'
 import { searchInat } from '../sources/inaturalist.js'
+import { loadCommonsFiles } from '../sources/museums.js'
 import { ILLUSIONS } from '../illusions/list.js'
 
 // "Similar exhibits" for the email Zapier sends after a save (museum_items.similar_items).
@@ -88,7 +89,7 @@ const titleKey = (t) => (t || '').toLowerCase().replace(/\s+/g, ' ').trim()
 // `exclude`: "source:external_id" keys not to suggest (exhibits already on the visitor's path).
 // Never throws: no suggestions is fine.
 export async function findSimilar(item, { hint = '', count = SIMILAR_COUNT, exclude = [], signal } = {}) {
-  if (item?.source === 'local') return similarIllusions(item, count, exclude)
+  if (item?.source === 'local') return similarIllusions(item, count, exclude, signal)
   const search = SEARCH[item?.source]
   if (!search) return []
   const controller = new AbortController()
@@ -173,17 +174,37 @@ export function similarCards(list) {
 }
 
 // Illusions are our own, so "similar" = other illusions of this site: same kind first.
-function similarIllusions(item, count = SIMILAR_COUNT, exclude = []) {
+// Picture of each: its classic Wikimedia Commons picture (the same one its page shows and saves;
+// all of them in ONE request, Commons limits bursts), else our own drawing (Ouchi).
+// If Commons does not answer in time, the illusions come back without pictures.
+async function similarIllusions(item, count = SIMILAR_COUNT, exclude = [], signal) {
   const self = ILLUSIONS.find((i) => i.id === item.external_id)
-  const others = ILLUSIONS.filter((i) => i.id !== item.external_id && !exclude.includes(`local:${i.id}`))
+  const chosen = ILLUSIONS.filter((i) => i.id !== item.external_id && !exclude.includes(`local:${i.id}`))
     .sort((a, b) => Number(b.category === self?.category) - Number(a.category === self?.category))
-  return others.slice(0, count).map((i) => ({
-    source: 'local',
-    external_id: i.id,
-    title: i.title,
-    source_url: `${window.location.origin}/iliuzijos/${i.id}`,
-    image_url: i.image || null,
-    license: null,
-    sourceName: SOURCE_NAME.local,
-  }))
+    .slice(0, count)
+
+  let pictures = new Map()
+  const timeout = AbortSignal.timeout(TIME_LIMIT_MS)
+  try {
+    // width 480 = the same thumbnails as the illusion list, often already in the browser cache.
+    pictures = await loadCommonsFiles(chosen.map((i) => i.commons), {
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      width: 480,
+    })
+  } catch (err) {
+    if (!signal?.aborted) console.warn('Similar illusion pictures skipped:', err)
+  }
+
+  return chosen.map((i) => {
+    const pic = pictures.get(i.commons)
+    return {
+      source: 'local',
+      external_id: i.id,
+      title: i.title,
+      source_url: `${window.location.origin}/iliuzijos/${i.id}`,
+      image_url: pic?.thumb || i.image || null,
+      license: pic?.license || null,
+      sourceName: SOURCE_NAME.local,
+    }
+  })
 }
