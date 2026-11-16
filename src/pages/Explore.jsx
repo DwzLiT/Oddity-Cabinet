@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { getDiscovery, pickRandom } from '../lib/discovery.js'
+import { getDiscovery, pickRandom, prepareNextDiscovery, takePreparedDiscovery } from '../lib/discovery.js'
 import { ILLUSION_VIEWS } from '../illusions/index.js'
 import { categoryLabel } from '../illusions/list.js'
 import { ErrorState, Loading, Empty } from '../components/Status.jsx'
@@ -57,17 +57,32 @@ export default function Explore() {
 const toCard = (item) => ({ source: item.source, external_id: item.external_id, title: item.title, image_url: item.image_url })
 
 // "Ar žinojai?": a new exhibit with a fitting description each time the page is opened.
+// A card prepared in the background during the previous visit is shown at once (no spinner);
+// only when there is none are the museums asked while the visitor waits.
 function DailyDiscovery({ onOpen }) {
-  const [state, setState] = useState({ status: 'loading', data: null })
+  const [state, setState] = useState(() => {
+    const ready = takePreparedDiscovery(0)
+    return ready ? { status: 'ready', data: ready } : { status: 'loading', data: null }
+  })
   const [reloadKey, setReloadKey] = useState(0)
   const retry = useCallback(() => setReloadKey((k) => k + 1), [])
 
   useEffect(() => {
+    const ready = takePreparedDiscovery(reloadKey)
+    if (ready) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setState({ status: 'ready', data: ready })
+      prepareNextDiscovery()
+      return undefined
+    }
     const controller = new AbortController()
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ status: 'loading', data: null })
     getDiscovery({ signal: controller.signal })
-      .then((data) => setState({ status: data ? 'ready' : 'empty', data }))
+      .then((data) => {
+        setState({ status: data ? 'ready' : 'empty', data })
+        if (data) prepareNextDiscovery()
+      })
       .catch((err) => {
         if (controller.signal.aborted) return
         console.warn('Daily discovery failed:', err)

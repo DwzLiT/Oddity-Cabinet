@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<!-- "Oddity Cabinet skaičiais": info card for the main Notion page. The background is a picture the
+     author generated (Krea 2, text-free prompt "B"); the text is laid over it here so every letter is exact.
+     Rendered by: node scripts/make-facts-card.mjs <background.png> [output.png]
+     Numbers checked on 2026-11-16 against the museum APIs with the site's own filters:
+     iNaturalist 27 320 526 + Wellcome 76 027 + CMA 41 822 (the Met is not counted: only part of it is
+     public domain); themes 17 + 25 + 18 + 19; 23 illusions; 13 museums. -->
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500&display=block" rel="stylesheet">
+<style>
+  :root {
+    --bg: #13100c; --ink: #efe6d2; --muted: #cdbf9f; --brass: #c9a35c; --brass-dim: #7a6236;
+    --u: min(1vw, 1.5vh); /* one size unit that fits both wide and tall pictures */
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg) center / cover no-repeat; color: var(--ink); font-family: Inter, system-ui, sans-serif;
+  }
+  .card { width: calc(var(--u) * 72); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.8); }
+  .eyebrow {
+    margin: 0 0 calc(var(--u) * -1); font-size: calc(var(--u) * 1.2); font-weight: 500;
+    letter-spacing: 0.3em; text-transform: uppercase; color: var(--brass);
+  }
+  h1 {
+    margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700;
+    font-size: calc(var(--u) * 5); line-height: 1.05; letter-spacing: 0.02em; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+  }
+  .grid { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 1.3); }
+  .tile, .mail {
+    background: rgba(19, 16, 12, 0.74); border: 1px solid var(--brass-dim); border-radius: calc(var(--u) * 0.8);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  }
+  .tile { padding: calc(var(--u) * 1.5) calc(var(--u) * 1); text-align: center; }
+  .num {
+    font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; font-variant-numeric: lining-nums;
+    font-size: calc(var(--u) * 3.9); line-height: 1; color: var(--brass); white-space: nowrap;
+  }
+  .cap { margin-top: calc(var(--u) * 0.6); font-size: calc(var(--u) * 1.3); line-height: 1.3; color: var(--muted); }
+  .mail {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.6);
+    padding: calc(var(--u) * 1.3) calc(var(--u) * 2); border-color: var(--brass);
+  }
+  .mail svg { width: calc(var(--u) * 4); height: auto; flex-shrink: 0; color: var(--brass); }
+  .mail .num { font-size: calc(var(--u) * 4.6); }
+  .mail-text { text-align: left; }
+  .mail-big {
+    font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; font-size: calc(var(--u) * 2.8);
+    line-height: 1.05; color: var(--ink);
+  }
+  .mail .cap { margin-top: calc(var(--u) * 0.3); }
+  .url { margin: 0; font-size: calc(var(--u) * 1.15); letter-spacing: 0.08em; color: var(--brass); }
+</style>
+</head>
+<body>
+  <main class="card">
+    <p class="eyebrow">Keistenybių ir iliuzijų muziejus</p>
+    <h1>Oddity Cabinet skaičiais</h1>
+
+    <div class="grid">
+      <div class="tile"><div class="num">27&#8239;000&#8239;000+</div><div class="cap">tikrų eksponatų ir gamtos stebėjimų</div></div>
+      <div class="tile"><div class="num">4</div><div class="cap">muziejų ir gamtos kolekcijos</div></div>
+      <div class="tile"><div class="num">79</div><div class="cap">paruoštos temos</div></div>
+      <div class="tile"><div class="num">23</div><div class="cap">interaktyvios iliuzijos</div></div>
+      <div class="tile"><div class="num">13</div><div class="cap">makabriški muziejai</div></div>
+      <div class="tile"><div class="num">100&#8239;%</div><div class="cap">atvirų licencijų nuotraukos</div></div>
+    </div>
+
+    <div class="mail">
+      <svg viewBox="0 0 48 36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2" y="2" width="44" height="32" rx="3"/>
+        <path d="M3 4 L24 21 L45 4"/>
+      </svg>
+      <div class="num">1</div>
+      <div class="mail-text">
+        <div class="mail-big">laiškas per dieną</div>
+        <div class="cap">išsaugojus eksponatą – su 5 panašiais eksponatais</div>
+      </div>
+    </div>
+
+    <p class="url">oddity-cabinet.vercel.app</p>
+  </main>
+  <script>
+    // The background picture comes in the address: facts-card.html#bg=file:///…
+    const bg = new URLSearchParams(location.hash.slice(1)).get('bg')
+    if (bg && /^file:\/\/\/[^"'()\\]+$/.test(bg)) document.body.style.backgroundImage = `url("${bg}")`
+  </script>
+</body>
+</html>

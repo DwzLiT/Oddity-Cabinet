@@ -13,6 +13,8 @@ import { createSessionCache } from './sessionCache.js'
 // itself are used (see aboutText.js: no donors, purchases, catalogue notes). The Met is not
 // used: it has no descriptions of its own, and it blocks addresses that send many requests.
 // The fitting exhibits of each theme are cached for the tab, so a reload is usually instant.
+// A museum that is slow to answer doesn't hold the card up: after HEDGE_MS the next museum is
+// asked too, and whichever brings a fitting exhibit first wins (the others are cancelled).
 // ---------------------------------------------------------------
 const FACT_SOURCES = {
   cma: { themes: CMA_THEMES, load: loadCmaDescribed },
@@ -20,6 +22,8 @@ const FACT_SOURCES = {
   inat: { themes: INAT_THEMES, load: loadInatDescribed },
 }
 const factCache = createSessionCache('facts:v3:')
+const HEDGE_MS = 2500
+const keyOf = (item) => `${item.source}:${item.external_id}`
 
 // The exhibits of one theme whose text fits (small: only what the card shows).
 async function fittingExhibits(sourceId, theme, signal) {
@@ -34,34 +38,119 @@ async function fittingExhibits(sourceId, theme, signal) {
   return list
 }
 
+// One museum: up to 3 random themes, the first with a fitting exhibit wins.
+// Null when none fit; throws when the museum doesn't answer.
+async function fromSource(sourceId, lastKey, signal) {
+  const themes = [...FACT_SOURCES[sourceId].themes].sort(() => Math.random() - 0.5).slice(0, 3)
+  for (const theme of themes) {
+    const fresh = (await fittingExhibits(sourceId, theme, signal)).filter((c) => keyOf(c.item) !== lastKey)
+    if (fresh.length > 0) return randomOf(fresh)
+  }
+  return null
+}
+
 // Returns { item, text, textCredit, themeLabel } or null when nothing fit (Empty state).
 export async function getDiscovery({ signal } = {}) {
+  if (signal?.aborted) throw signal.reason
   const last = factCache.read('last') || {} // { source, key } shown last time in this tab
   const others = Object.keys(FACT_SOURCES).filter((s) => s !== last.source)
   // A different museum than last time first; the last one only if the others have nothing.
   const order = [...others.sort(() => Math.random() - 0.5), last.source].filter(Boolean)
-  let lastError = null
-  for (const sourceId of order) {
-    const themes = [...FACT_SOURCES[sourceId].themes].sort(() => Math.random() - 0.5).slice(0, 3)
-    for (const theme of themes) {
-      let list
-      try {
-        list = await fittingExhibits(sourceId, theme, signal)
-      } catch (err) {
-        if (signal?.aborted) throw err
-        console.warn(`"Ar žinojai?" from ${sourceId} failed:`, err)
-        lastError = err
-        break // this museum doesn't answer: try the next one
+  const race = new AbortController() // cancels the museums still busy once one has answered
+  const stop = () => race.abort(signal?.reason)
+  signal?.addEventListener('abort', stop, { once: true })
+  try {
+    const found = await new Promise((resolve, reject) => {
+      let started = 0
+      let answered = 0
+      let lastError = null
+      let timer
+      race.signal.addEventListener('abort', () => reject(race.signal.reason), { once: true })
+      const askNext = () => {
+        clearTimeout(timer)
+        if (race.signal.aborted || started >= order.length) return
+        const sourceId = order[started++]
+        fromSource(sourceId, last.key, race.signal).then(
+          (pick) => (pick ? resolve({ sourceId, pick }) : answeredOne()),
+          (err) => {
+            if (race.signal.aborted) return
+            console.warn(`"Ar žinojai?" from ${sourceId} failed:`, err)
+            lastError = err
+            answeredOne()
+          },
+        )
+        timer = setTimeout(askNext, HEDGE_MS) // still no answer by then: ask the next museum too
       }
-      const fresh = list.filter((c) => `${c.item.source}:${c.item.external_id}` !== last.key)
-      if (fresh.length === 0) continue
-      const pick = randomOf(fresh)
-      factCache.write('last', { source: sourceId, key: `${pick.item.source}:${pick.item.external_id}` })
-      return pick
-    }
+      const answeredOne = () => {
+        answered++
+        if (answered === order.length) {
+          if (lastError) reject(lastError)
+          else resolve(null)
+        } else if (answered === started) {
+          askNext() // everyone asked so far had nothing: no reason to wait for the timer
+        }
+      }
+      askNext()
+    })
+    if (!found) return null
+    factCache.write('last', { source: found.sourceId, key: keyOf(found.pick.item) })
+    return found.pick
+  } finally {
+    stop()
+    signal?.removeEventListener('abort', stop)
   }
-  if (lastError) throw lastError
-  return null
+}
+
+// ---------------------------------------------------------------
+// The next "Ar žinojai?" is prepared in the background while the visitor looks at the current
+// one, and kept in localStorage. A new window or the next visit then shows it at once instead
+// of waiting for the museums. Only public museum data is stored there.
+// React's development mode runs a component's setup twice; the second run of the same round
+// gets the same card back instead of using up the next one.
+// ---------------------------------------------------------------
+const PREPARED_KEY = 'oddity:next-discovery:v1'
+const PREPARED_MAX_AGE = 7 * 24 * 60 * 60 * 1000
+let lastTaken = null // { round, at, data }
+let preparing = false
+
+// round: 0 for the page's first card, then +1 for every "Kitas atradimas".
+export function takePreparedDiscovery(round = 0) {
+  if (lastTaken && lastTaken.round === round && Date.now() - lastTaken.at < 3000) return lastTaken.data
+  let saved
+  try {
+    saved = JSON.parse(localStorage.getItem(PREPARED_KEY) || 'null')
+    localStorage.removeItem(PREPARED_KEY) // every card is shown once
+  } catch {
+    return null // storage blocked or broken: just load one the normal way
+  }
+  const d = saved?.data
+  const usable = d && typeof d.text === 'string' && FACT_SOURCES[d.item?.source]
+    && typeof d.item.image_url === 'string' && d.item.image_url.startsWith('https://')
+    && Date.now() - saved.at < PREPARED_MAX_AGE
+  if (!usable) return null
+  factCache.write('last', { source: d.item.source, key: keyOf(d.item) })
+  lastTaken = { round, at: Date.now(), data: d }
+  return d
+}
+
+export function prepareNextDiscovery() {
+  if (preparing) return
+  preparing = true
+  // Wait a little, so the card on screen loads its own picture first.
+  setTimeout(async () => {
+    try {
+      const data = await getDiscovery({ signal: AbortSignal.timeout(30000) })
+      if (!data) return
+      localStorage.setItem(PREPARED_KEY, JSON.stringify({ at: Date.now(), data }))
+      const img = new Image() // warm the browser cache, so the picture appears at once too
+      img.referrerPolicy = 'no-referrer'
+      img.src = data.item.image_url
+    } catch {
+      // Not needed for anything on screen: the next visit simply loads a card the normal way.
+    } finally {
+      preparing = false
+    }
+  }, 1500)
 }
 
 // ---------------------------------------------------------------
