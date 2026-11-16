@@ -113,6 +113,8 @@ Prie kiekvieno eksponato ir nuotraukos rodomas šaltinis, autorius ir licencija.
 
 Iliuzijos nupieštos šiam projektui (SVG / CSS / JavaScript). Muziejų nuotraukų iš jų svetainių neimame – jos saugomos autorių teisių.
 
+Svetainės ikonėlė (žalvarinė akis su rakto skylute) ir nuorodos kortelės paveikslėlis nupiešti šiam projektui. Šoninės lentynos plataus ekrano kraštuose sugeneruotos projekto autoriaus su Krea 2 Turbo modeliu (Forge Neo); prompt'ai, nustatymai ir licencija – `public/decor/SOURCE.txt`.
+
 ## Projekto struktūra
 
 ```text
@@ -123,7 +125,9 @@ src/sources/          muziejų API klientai (cma, wellcome, inaturalist, met, wi
 src/lib/              Supabase, prisijungimas, panašūs eksponatai, vertimas, talpykla
 src/illusions/        23 iliuzijos ir jų sąrašas (list.js)
 supabase/             schema.sql ir vėlesni DB pakeitimai
-scripts/              pagalbiniai skriptai (Ouchi iliuzijos PNG)
+public/decor/         šoninės lentynos ir jų kreditai (SOURCE.txt)
+scripts/              pagalbiniai skriptai: Ouchi iliuzijos PNG, nuorodos kortelės paveikslėlis
+                      ir ikonėlė (make-og-image), faktų kortelė Notion puslapiui (make-facts-card)
 ```
 
 ## Pull requests
