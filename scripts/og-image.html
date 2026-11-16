@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<!-- Link-preview picture (1200×630) shown when the site link is pasted into Notion, Messenger, Slack…
+     Rendered to public/og-image.png by: node scripts/make-og-image.mjs
+     Colors and fonts are the same as in src/index.css. Everything is drawn here, no outside pictures. -->
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500&display=block" rel="stylesheet">
+<style>
+  :root {
+    --bg: #13100c; --ink: #efe6d2; --ink-muted: #b3a68b;
+    --brass: #c9a35c; --brass-dim: #7a6236; --line: #3a2f22;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    position: relative; color: var(--ink); font-family: Inter, system-ui, sans-serif;
+    background: radial-gradient(ellipse at 25% 0%, #2a2016 0%, var(--bg) 65%);
+  }
+  .frame { position: absolute; inset: 30px; border: 1px solid var(--line); }
+  .corner { position: absolute; width: 44px; height: 44px; border: 3px solid var(--brass); }
+  .tl { top: 22px; left: 22px; border-right: 0; border-bottom: 0; }
+  .tr { top: 22px; right: 22px; border-left: 0; border-bottom: 0; }
+  .bl { bottom: 22px; left: 22px; border-right: 0; border-top: 0; }
+  .br { bottom: 22px; right: 22px; border-left: 0; border-top: 0; }
+
+  .content {
+    position: absolute; left: 96px; top: 0; bottom: 0; width: 660px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .eyebrow {
+    margin: 0 0 14px; font-size: 19px; font-weight: 500; letter-spacing: 0.28em;
+    text-transform: uppercase; color: var(--brass);
+  }
+  h1 {
+    margin: 0 0 22px; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700;
+    font-size: 104px; line-height: 1; letter-spacing: 0.01em; white-space: nowrap;
+  }
+  .lead { margin: 0 0 30px; font-size: 27px; line-height: 1.45; color: var(--ink-muted); text-wrap: balance; }
+  .halls { display: flex; gap: 12px; flex-wrap: wrap; }
+  .halls span {
+    border: 1px solid var(--brass-dim); border-radius: 999px; padding: 6px 18px;
+    font-size: 19px; color: var(--ink);
+  }
+  .url { position: absolute; left: 96px; bottom: 54px; font-size: 19px; letter-spacing: 0.08em; color: var(--brass); }
+  .emblem { position: absolute; right: 92px; top: 50%; width: 340px; height: 340px; margin-top: -170px; }
+</style>
+</head>
+<body>
+  <div class="frame"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="content">
+    <p class="eyebrow">Keistenybių ir iliuzijų muziejus</p>
+    <h1>Oddity Cabinet</h1>
+    <p class="lead">Tikros keistenybės iš muziejų archyvų, interaktyvios optinės iliuzijos ir tavo paties muziejus.</p>
+    <div class="halls"><span>Keistenybės</span><span>Iliuzijos</span><span>Muziejai</span><span>Mano muziejus</span></div>
+  </div>
+  <p class="url">oddity-cabinet.vercel.app</p>
+
+  <!-- Same eye-with-a-keyhole as public/favicon.svg, inside two rings like a display-case window. -->
+  <svg class="emblem" viewBox="0 0 340 340" aria-hidden="true">
+    <defs>
+      <radialGradient id="glow">
+        <stop offset="0" stop-color="#c9a35c" stop-opacity="0.22"/>
+        <stop offset="1" stop-color="#c9a35c" stop-opacity="0"/>
+      </radialGradient>
+      <clipPath id="eye"><path d="M5 32 Q32 2 59 32 Q32 62 5 32 Z"/></clipPath>
+    </defs>
+    <circle cx="170" cy="170" r="170" fill="url(#glow)"/>
+    <circle cx="170" cy="170" r="158" fill="none" stroke="#3a2f22" stroke-width="2"/>
+    <circle cx="170" cy="170" r="144" fill="none" stroke="#7a6236" stroke-width="2" stroke-dasharray="2 9"/>
+    <g transform="translate(170 170) scale(4.6) translate(-32 -32)">
+      <path d="M5 32 Q32 2 59 32 Q32 62 5 32 Z" fill="#efe6d2"/>
+      <circle cx="32" cy="32" r="15" fill="#c9a35c" clip-path="url(#eye)"/>
+      <path d="M32 23.8 A5.2 5.2 0 0 1 35 33.25 L36.1 41.5 H27.9 L29 33.25 A5.2 5.2 0 0 1 32 23.8 Z" fill="#13100c"/>
+      <path d="M5 32 Q32 2 59 32 Q32 62 5 32 Z" fill="none" stroke="#c9a35c" stroke-width="6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    </g>
+  </svg>
+</body>
+</html>
