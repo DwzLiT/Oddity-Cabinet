@@ -520,3 +520,41 @@ button.related-img { width: 100%; padding: 0; border: 0; border-bottom: 1px soli
 .translate-bar .desc-loading { margin: 0; }
 .translate-bar .msg { margin: 0; }
 .btn-small { padding: 0.35rem 0.8rem; font-size: 0.85rem; }
+
+/* Side decorations: two painted curiosity cabinets in the empty margins of wide screens
+   (credits in public/decor/SOURCE.txt). The pictures are named only inside this media query,
+   so narrower screens and phones never download them. They start at 1200 px, where the page
+   column fills the screen, so while a window is narrowed they shrink with the margins down to
+   a thin strip (3rem) instead of vanishing while still wide. */
+.footer-decor { display: none; }
+@media (min-width: 1200px) {
+  /* Each margin reaches the text edge of the 1200 px page column (the column's padding is 3rem). */
+  .shell { --side: calc((100% - 1200px) / 2 + 3rem); }
+  .shell::before, .shell::after {
+    content: ''; position: fixed; top: 0; bottom: 0; z-index: -1; width: var(--side);
+    background-repeat: no-repeat; background-size: cover; opacity: 0.55; pointer-events: none;
+  }
+  /* The outer side of each cabinet stays at the screen edge; the inner side fades into the page. */
+  .shell::before {
+    left: 0; background-image: url('/decor/side-left.jpg'); background-position: left center;
+    -webkit-mask-image: linear-gradient(to right, #000 45%, transparent);
+    mask-image: linear-gradient(to right, #000 45%, transparent);
+  }
+  .shell::after {
+    right: 0; background-image: url('/decor/side-right.jpg'); background-position: right center;
+    -webkit-mask-image: linear-gradient(to left, #000 45%, transparent);
+    mask-image: linear-gradient(to left, #000 45%, transparent);
+  }
+  /* Header and footer text line up with the page column instead of lying on the pictures,
+     and their divider lines stop at the column too, so the cabinets stay whole. */
+  .topbar, .footer { padding-left: var(--side); padding-right: var(--side); }
+  .topbar {
+    border-bottom-color: transparent;
+    background: linear-gradient(var(--line), var(--line)) center bottom / calc(1200px - 6rem) 1px no-repeat;
+  }
+  .footer {
+    border-top-color: transparent;
+    background: linear-gradient(var(--line), var(--line)) center top / calc(1200px - 6rem) 1px no-repeat;
+  }
+  .footer-decor { display: inline; }
+}

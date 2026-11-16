@@ -1,0 +1,33 @@
+Side decorations (shown in the empty margins of wide screens)
+=============================================================
+
+side-left.jpg   – "Cabinet of curiosities" (shelves with specimen jars, skeleton, butterflies, owl, minerals, books)
+side-right.jpg  – "Cabinet of optical curiosities" (stereoscope, zoetrope, magic lantern, prisms, convex mirror, telescope)
+
+Creator:  Oddity Cabinet project author, 2026-11-16
+Made with: Forge Neo (version neo-2.31), model krea2Turbo_v10 (model hash eb4dd8c612),
+           modules qwen_image_vae + qwen3vl_4b_fp8_scaled
+Not downloaded from anywhere: generated locally, then converted from 768×1920 PNG to JPG (quality 82).
+Originals with the full generation settings: folder "decor-originalai" next to the project folder
+(outside the project, not deployed).
+License: own work of the project author. The krea2Turbo model license allows using the generated
+         images (checked by the project author on 2026-11-16).
+
+side-left.jpg (original 00007-3107100292.png)
+  Prompt: Tall narrow vertical view of an antique cabinet of curiosities, dark wooden shelves stacked from
+  top to bottom, glass specimen jars with pale sea creatures, a small animal skeleton, seashells and coral,
+  pinned butterflies in a frame, minerals and crystals, a taxidermy owl, old leather books, small brass
+  labels, warm candlelight from the side, deep shadows, near-black background, chiaroscuro, Dutch Golden
+  Age still life oil painting, muted sepia and brass tones, low saturation, highly detailed, no people, no text
+  Settings: Steps 8, Euler, Simple, CFG 1, Seed 3107100292, 768x1920
+
+side-right.jpg (original 00018-822051301.png)
+  Prompt: Tall narrow vertical view of an antique cabinet of optical curiosities, dark wooden shelves stacked
+  from top to bottom, brass stereoscope, zoetrope drum, magic lantern, kaleidoscope, glass prisms casting
+  faint rainbow light, antique convex mirror, spinning top with a spiral pattern, old lenses and a small
+  brass telescope, warm candlelight from the side, deep shadows, near-black background, chiaroscuro, Dutch
+  Golden Age still life oil painting, muted sepia and brass tones, low saturation, highly detailed, no
+  people, no text
+  Negative prompt: text, letters, watermark, signature, logo, people, faces, hands, blood, gore, bright
+  saturated colors, white background, picture frame, border, blurry
+  Settings: Steps 8, Euler, Simple, CFG 1.5, Seed 822051301, 768x1920

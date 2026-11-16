@@ -66,6 +66,7 @@ export default function App() {
 
       <footer className="footer">
         Eksponatai iš viešų muziejų ir mokslo duomenų bazių. Prie kiekvieno nurodomas šaltinis ir licencija.
+        <span className="footer-decor"> Šoninės lentynos sugeneruotos su Krea 2 Turbo modeliu (Forge Neo).</span>
       </footer>
     </div>
   )
